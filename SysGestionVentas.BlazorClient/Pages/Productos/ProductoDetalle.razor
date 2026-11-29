@@ -1,0 +1,212 @@
+﻿
+@page "/productos/{Id:int}"
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using SysGestionVentas.ApiClient.DTOs.Producto
+@using SysGestionVentas.ApiClient.DTOs.Categoria
+@using SysGestionVentas.ApiClient.DTOs.Inventario
+@using SysGestionVentas.ApiClient.Services.Interfaces
+
+@attribute [Authorize(Roles = "Cliente,Administrador")]
+
+@inject IProductoApiService ProductoService
+@inject ICategoriaApiService CategoriaService
+@inject IInventarioApiService InventarioService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>Detalle de producto</PageTitle>
+
+<div class="container mt-4">
+    <a href="/productos" class="btn btn-outline-secondary mb-3">
+        ← Volver a productos
+    </a>
+
+    @if (cargando)
+    {
+        <div class="text-center p-5">
+            <div class="spinner-border text-primary"></div>
+            <p class="mt-2">Cargando producto...</p>
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(error))
+    {
+        <div class="alert alert-warning">
+            @error
+        </div>
+    }
+    else if (producto is not null)
+    {
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                            <div>
+                                <h1 class="h3">@producto.Nombre</h1>
+                                <p class="text-muted mb-0">
+                                    Producto #@producto.IdProducto
+                                </p>
+                            </div>
+
+                            <span class="badge @(producto.IdEstado == 5 ? "bg-success" : "bg-secondary")">
+                                @EstadoProducto(producto.IdEstado)
+                            </span>
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(producto.ImagenUrl))
+                        {
+                            <div class="text-center my-4">
+                                <img src="@producto.ImagenUrl"
+                                     alt="@producto.Nombre"
+                                     style="max-width:100%;max-height:300px;object-fit:contain" />
+                            </div>
+                        }
+
+                        <hr />
+
+                        <dl class="row">
+                            <dt class="col-sm-4">Código de barras</dt>
+                            <dd class="col-sm-8">@producto.CodigoBarras</dd>
+
+                            <dt class="col-sm-4">Categoría</dt>
+                            <dd class="col-sm-8">@nombreCategoria</dd>
+
+                            <dt class="col-sm-4">Estado (ID)</dt>
+                            <dd class="col-sm-8">@producto.IdEstado</dd>
+
+                            <dt class="col-sm-4">Fecha de creación</dt>
+                            <dd class="col-sm-8">@producto.FechaCreacion</dd>
+                        </dl>
+
+                    </div>
+                </div>
+            </div>
+
+            @if (esAdministrador)
+            {
+                <div class="col-lg-4">
+                    <div class="card shadow-sm">
+                        <div class="card-header">
+                            <strong>Inventario asociado</strong>
+                        </div>
+
+                        <div class="card-body">
+                            @if (inventario is null)
+                            {
+                                <p class="text-muted mb-0">
+                                    Este producto todavía no tiene un registro de inventario.
+                                </p>
+
+                                <a href="/inventario"
+                                   class="btn btn-sm btn-primary mt-3">
+                                    Ir a inventario
+                                </a>
+                            }
+                            else
+                            {
+                                <p class="mb-1">Stock actual</p>
+
+                                <div class="display-6 fw-bold @(inventario.StockActual <= inventario.StockMinimo ? "text-danger" : "text-success")">
+                                    @inventario.StockActual
+                                </div>
+
+                                <p class="text-muted">
+                                    Mínimo: @inventario.StockMinimo
+                                </p>
+
+                                <p>
+                                    Compra: $@inventario.PrecioCompra.ToString("F2")
+                                </p>
+
+                                <p>
+                                    Venta: $@inventario.PrecioVenta.ToString("F2")
+                                </p>
+
+                                <a href="@($"/inventario/{inventario.IdInventario}")"
+                                   class="btn btn-outline-primary w-100">
+                                    Ver inventario
+                                </a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private ProductoSalida? producto;
+    private InventarioSalida? inventario;
+
+    private string nombreCategoria = "—";
+    private string? error;
+
+    private bool cargando = true;
+    private bool esAdministrador;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        cargando = true;
+        error = null;
+
+        producto = null;
+        inventario = null;
+        nombreCategoria = "—";
+
+        try
+        {
+            var estado = await AuthenticationStateProvider
+                .GetAuthenticationStateAsync();
+
+            esAdministrador = estado.User.IsInRole("Administrador");
+
+            producto = await ProductoService.ObtenerPorIdAsync(Id);
+
+            if (producto is null)
+            {
+                error = "Producto no encontrado.";
+                return;
+            }
+
+            var categoria = await CategoriaService
+                .ObtenerPorIdAsync(producto.IdCategoria);
+
+            nombreCategoria = categoria?.Nombre
+                ?? $"Categoría #{producto.IdCategoria}";
+
+            if (!esAdministrador && producto.IdEstado != 5)
+            {
+                producto = null;
+                error = "Este producto no está disponible para consulta.";
+                return;
+            }
+
+            if (esAdministrador)
+            {
+                inventario = await InventarioService
+                    .ObtenerPorProductoAsync(Id);
+            }
+        }
+        catch (Exception ex)
+        {
+            error = $"No fue posible consultar el producto: {ex.Message}";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private static string EstadoProducto(int id) =>
+        id switch
+        {
+            5 => "Disponible",
+            6 => "No disponible",
+            _ => $"Estado {id}"
+        };
+}

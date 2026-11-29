@@ -1,165 +1,163 @@
 ﻿@page "/productos"
-
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
 @using SysGestionVentas.ApiClient.DTOs.Categoria
 @using SysGestionVentas.ApiClient.DTOs.Producto
 @using SysGestionVentas.ApiClient.Services.Interfaces
-
-@attribute [Authorize(Roles = "Administrador")]
-
+@attribute [Authorize(Roles = "Cliente,Administrador")]
 @inject IProductoApiService ProductoService
 @inject ICategoriaApiService CategoriaService
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
 <PageTitle>Productos</PageTitle>
 
 <div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2>Gestión de Productos</h2>
-        <button class="btn btn-outline-secondary" @onclick="CargarDatos" disabled="@cargando">
-            Actualizar
-        </button>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="mb-1">@(esAdministrador ? "Gestión de productos" : "Productos")</h2>
+            <p class="text-muted mb-0">@(esAdministrador ? "Administra el catálogo de productos." : "Consulta los productos disponibles.")</p>
+        </div>
+        <button class="btn btn-outline-secondary" @onclick="CargarDatos" disabled="@cargando">Actualizar</button>
     </div>
 
     @if (!string.IsNullOrWhiteSpace(mensajeError))
     {
-        <div class="alert alert-danger" role="alert">@mensajeError</div>
+        <div class="alert alert-danger">@mensajeError</div>
     }
-
     @if (!string.IsNullOrWhiteSpace(mensajeExito))
     {
-        <div class="alert alert-success" role="alert">@mensajeExito</div>
+        <div class="alert alert-success">@mensajeExito</div>
     }
 
-    <div class="row">
-        <div class="col-lg-4 mb-4">
-            <div class="card shadow-sm">
-                <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0">@(editando ? "Modificar Producto" : "Nuevo Producto")</h5>
-                </div>
-
-                <div class="card-body">
-                    @if (editando)
-                    {
-                        <EditForm Model="@productoModificar" OnValidSubmit="@ModificarProducto">
-                            <DataAnnotationsValidator />
-                            <ValidationSummary />
-
-                            <div class="mb-3">
-                                <label class="form-label">Nombre</label>
-                                <InputText class="form-control" @bind-Value="productoModificar.Nombre" />
-                                <ValidationMessage For="@(() => productoModificar.Nombre)" />
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Descripción</label>
-                                <InputTextArea class="form-control" rows="3" @bind-Value="productoModificar.Descripcion" />
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Código de barras</label>
-                                <InputText class="form-control" @bind-Value="productoModificar.CodigoBarras" />
-                                <ValidationMessage For="@(() => productoModificar.CodigoBarras)" />
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">URL de imagen</label>
-                                <InputText class="form-control" @bind-Value="productoModificar.ImagenUrl" />
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Categoría</label>
-                                <InputSelect class="form-select" @bind-Value="productoModificar.IdCategoria">
-                                    <option value="0">Seleccione una categoría</option>
-                                    @foreach (var categoria in categorias)
+    <div class="row g-4">
+        @if (esAdministrador)
+        {
+            <div class="col-lg-4">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">@(editando ? "Modificar producto" : "Nuevo producto")</h5>
+                    </div>
+                    <div class="card-body">
+                        @if (editando)
+                        {
+                            <EditForm Model="@productoModificar" OnValidSubmit="ModificarProducto">
+                                <DataAnnotationsValidator />
+                                <ValidationSummary />
+                                <div class="mb-3">
+                                    <label class="form-label">Nombre</label>
+                                    <InputText class="form-control" @bind-Value="productoModificar.Nombre" />
+                                    <ValidationMessage For="@(() => productoModificar.Nombre)" />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Descripción</label>
+                                    <InputTextArea class="form-control" rows="3" @bind-Value="productoModificar.Descripcion" />
+                                    <ValidationMessage For="@(() => productoModificar.Descripcion)" />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Código de barras</label>
+                                    <InputText class="form-control" @bind-Value="productoModificar.CodigoBarras" />
+                                    <ValidationMessage For="@(() => productoModificar.CodigoBarras)" />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">URL de imagen</label>
+                                    <InputText class="form-control" @bind-Value="productoModificar.ImagenUrl" />
+                                    <ValidationMessage For="@(() => productoModificar.ImagenUrl)" />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Categoría</label>
+                                    <InputSelect class="form-select" @bind-Value="productoModificar.IdCategoria">
+                                        <option value="0">Seleccione una categoría</option>
+                                        @foreach (var categoria in CategoriasParaEdicion)
+                                        {
+                                            <option value="@categoria.IdCategoria">@categoria.Nombre @(categoria.IdEstado == 2 ? "(Inactiva)" : "")</option>
+                                        }
+                                    </InputSelect>
+                                    <ValidationMessage For="@(() => productoModificar.IdCategoria)" />
+                                    @if (categoriaActualEditadaInactiva)
                                     {
-                                        <option value="@categoria.IdCategoria">@categoria.Nombre</option>
+                                        <small class="text-warning">La categoría actual está inactiva. Puedes conservarla, pero no asignarla a otro producto.</small>
                                     }
-                                </InputSelect>
-                                <ValidationMessage For="@(() => productoModificar.IdCategoria)" />
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Estado</label>
-                                <InputNumber class="form-control" @bind-Value="productoModificar.IdEstado" />
-                                <ValidationMessage For="@(() => productoModificar.IdEstado)" />
-                            </div>
-
-                            <div class="d-grid gap-2">
-                                <button type="submit" class="btn btn-primary" disabled="@procesando">
-                                    @(procesando ? "Guardando..." : "Guardar cambios")
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Estado</label>
+                                    <InputSelect class="form-select" @bind-Value="productoModificar.IdEstado">
+                                        <option value="5">Disponible</option>
+                                        <option value="6">No disponible</option>
+                                    </InputSelect>
+                                    <ValidationMessage For="@(() => productoModificar.IdEstado)" />
+                                </div>
+                                <div class="d-grid gap-2">
+                                    <button class="btn btn-primary" type="submit" disabled="@procesando">@(procesando ? "Guardando..." : "Guardar cambios")</button>
+                                    <button class="btn btn-outline-secondary" type="button" @onclick="CancelarEdicion" disabled="@procesando">Cancelar</button>
+                                </div>
+                            </EditForm>
+                        }
+                        else
+                        {
+                            <EditForm Model="@productoGuardar" OnValidSubmit="CrearProducto">
+                                <DataAnnotationsValidator />
+                                <ValidationSummary />
+                                <div class="mb-3">
+                                    <label class="form-label">Nombre</label>
+                                    <InputText class="form-control" @bind-Value="productoGuardar.Nombre" />
+                                    <ValidationMessage For="@(() => productoGuardar.Nombre)" />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Descripción</label>
+                                    <InputTextArea class="form-control" rows="3" @bind-Value="productoGuardar.Descripcion" />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Código de barras</label>
+                                    <InputText class="form-control" @bind-Value="productoGuardar.CodigoBarras" />
+                                    <ValidationMessage For="@(() => productoGuardar.CodigoBarras)" />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">URL de imagen</label>
+                                    <InputText class="form-control" @bind-Value="productoGuardar.ImagenUrl" />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Categoría activa</label>
+                                    <InputSelect class="form-select" @bind-Value="productoGuardar.IdCategoria">
+                                        <option value="0">Seleccione una categoría</option>
+                                        @foreach (var categoria in categoriasActivas)
+                                        {
+                                            <option value="@categoria.IdCategoria">@categoria.Nombre</option>
+                                        }
+                                    </InputSelect>
+                                    <ValidationMessage For="@(() => productoGuardar.IdCategoria)" />
+                                </div>
+                                <button class="btn btn-primary w-100" type="submit" disabled="@(procesando || categoriasActivas.Count == 0)">
+                                    @(procesando ? "Registrando..." : "Registrar producto")
                                 </button>
-                                <button type="button" class="btn btn-outline-secondary" @onclick="CancelarEdicion" disabled="@procesando">
-                                    Cancelar
-                                </button>
-                            </div>
-                        </EditForm>
-                    }
-                    else
-                    {
-                        <EditForm Model="@productoGuardar" OnValidSubmit="@CrearProducto">
-                            <DataAnnotationsValidator />
-                            <ValidationSummary />
-
-                            <div class="mb-3">
-                                <label class="form-label">Nombre</label>
-                                <InputText class="form-control" @bind-Value="productoGuardar.Nombre" />
-                                <ValidationMessage For="@(() => productoGuardar.Nombre)" />
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Descripción</label>
-                                <InputTextArea class="form-control" rows="3" @bind-Value="productoGuardar.Descripcion" />
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Código de barras</label>
-                                <InputText class="form-control" @bind-Value="productoGuardar.CodigoBarras" />
-                                <ValidationMessage For="@(() => productoGuardar.CodigoBarras)" />
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">URL de imagen</label>
-                                <InputText class="form-control" @bind-Value="productoGuardar.ImagenUrl" />
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Categoría</label>
-                                <InputSelect class="form-select" @bind-Value="productoGuardar.IdCategoria">
-                                    <option value="0">Seleccione una categoría</option>
-                                    @foreach (var categoria in categorias)
-                                    {
-                                        <option value="@categoria.IdCategoria">@categoria.Nombre</option>
-                                    }
-                                </InputSelect>
-                                <ValidationMessage For="@(() => productoGuardar.IdCategoria)" />
-                            </div>
-
-                            <button type="submit" class="btn btn-primary w-100" disabled="@procesando">
-                                @(procesando ? "Guardando..." : "Registrar Producto")
-                            </button>
-                        </EditForm>
-                    }
+                                @if (categoriasActivas.Count == 0)
+                                {
+                                    <div class="alert alert-warning mt-3 mb-0">Debes tener al menos una categoría activa para registrar productos.</div>
+                                }
+                            </EditForm>
+                        }
+                    </div>
                 </div>
             </div>
-        </div>
+        }
 
-        <div class="col-lg-8">
+        <div class="@(esAdministrador ? "col-lg-8" : "col-12")">
             <div class="card shadow-sm">
-                <div class="card-header bg-white">
-                    <h5 class="mb-0">Productos registrados</h5>
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h5 class="mb-0">Productos (@ProductosFiltrados.Count())</h5>
+                    <input class="form-control" style="max-width:280px" placeholder="Buscar por nombre o código..."
+                           value="@busqueda" @oninput="CambiarBusqueda" />
                 </div>
-
                 <div class="card-body p-0">
                     @if (cargando)
                     {
                         <div class="text-center p-5">
                             <div class="spinner-border text-primary" role="status"></div>
-                            <p class="mt-2 mb-0 text-muted">Cargando productos...</p>
+                            <p class="text-muted mt-2 mb-0">Cargando productos...</p>
                         </div>
                     }
-                    else if (productos.Count == 0)
+                    else if (!ProductosFiltrados.Any())
                     {
-                        <div class="p-4 text-center text-muted">No hay productos registrados.</div>
+                        <div class="p-4 text-center text-muted">No hay productos que coincidan con la búsqueda.</div>
                     }
                     else
                     {
@@ -167,56 +165,50 @@
                             <table class="table table-hover align-middle mb-0">
                                 <thead class="table-light">
                                     <tr>
-                                        <th>ID</th>
-                                        <th>Producto</th>
-                                        <th>Código</th>
-                                        <th>Categoría</th>
-                                        <th>Estado</th>
-                                        <th class="text-end">Acciones</th>
+                                        <th>ID</th><th>Producto</th><th>Código</th><th>Categoría</th><th>Estado</th>
+                                        @if (esAdministrador) { <th class="text-end">Acciones</th> }
                                     </tr>
                                 </thead>
-
                                 <tbody>
-                                    @foreach (var producto in productos)
+                                    @foreach (var producto in ProductosPagina)
                                     {
                                         <tr>
                                             <td>@producto.IdProducto</td>
-
                                             <td>
                                                 <div class="d-flex align-items-center gap-2">
                                                     @if (!string.IsNullOrWhiteSpace(producto.ImagenUrl))
                                                     {
-                                                        <img src="@producto.ImagenUrl"
-                                                             alt="@producto.Nombre"
-                                                             width="45"
-                                                             height="45"
-                                                             style="object-fit:cover"
-                                                             class="rounded" />
+                                                        <img src="@producto.ImagenUrl" alt="@producto.Nombre" width="42" height="42" class="rounded" style="object-fit:cover" />
                                                     }
-
                                                     <div>
-                                                        <div class="fw-semibold">@producto.Nombre</div>
+                                                        <a class="fw-semibold" href="@($"/productos/{producto.IdProducto}")">@producto.Nombre</a>
                                                         @if (!string.IsNullOrWhiteSpace(producto.Descripcion))
                                                         {
-                                                            <small class="text-muted">@producto.Descripcion</small>
+                                                            <div><small class="text-muted">@producto.Descripcion</small></div>
                                                         }
                                                     </div>
                                                 </div>
                                             </td>
-
                                             <td>@producto.CodigoBarras</td>
-                                            <td>@ObtenerNombreCategoria(producto.IdCategoria)</td>
-                                            <td>@producto.IdEstado</td>
-
-                                            <td class="text-end">
-                                                <button class="btn btn-sm btn-outline-primary" @onclick="() => PrepararEdicion(producto)">
-                                                    Editar
-                                                </button>
-                                            </td>
+                                            <td>@NombreCategoria(producto.IdCategoria)</td>
+                                            <td><span class="badge @(producto.IdEstado == 5 ? "bg-success" : "bg-secondary")">@NombreEstado(producto.IdEstado)</span></td>
+                                            @if (esAdministrador)
+                                            {
+                                                <td class="text-end">
+                                                    <button class="btn btn-sm btn-outline-primary" @onclick="() => PrepararEdicion(producto)">Editar</button>
+                                                </td>
+                                            }
                                         </tr>
                                     }
                                 </tbody>
                             </table>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center p-3">
+                            <small class="text-muted">Página @(paginaActual + 1) de @TotalPaginas</small>
+                            <div class="btn-group">
+                                <button class="btn btn-sm btn-outline-secondary" @onclick="PaginaAnterior" disabled="@(paginaActual == 0)">Anterior</button>
+                                <button class="btn btn-sm btn-outline-secondary" @onclick="PaginaSiguiente" disabled="@(paginaActual >= TotalPaginas - 1)">Siguiente</button>
+                            </div>
                         </div>
                     }
                 </div>
@@ -228,87 +220,83 @@
 @code {
     private List<ProductoSalida> productos = new();
     private List<CategoriaSalida> categorias = new();
+    private List<CategoriaSalida> categoriasActivas = new();
     private ProductoGuardar productoGuardar = new();
     private ProductoModificar productoModificar = new();
-
+    private bool esAdministrador;
     private bool cargando;
     private bool procesando;
     private bool editando;
-
+    private string busqueda = string.Empty;
+    private int paginaActual;
+    private const int TamanoPagina = 10;
     private string? mensajeError;
     private string? mensajeExito;
 
+    private IEnumerable<ProductoSalida> ProductosVisibles =>
+        esAdministrador ? productos : productos.Where(x => x.IdEstado == 5);
+    private IEnumerable<ProductoSalida> ProductosFiltrados =>
+        ProductosVisibles.Where(x =>
+            string.IsNullOrWhiteSpace(busqueda) ||
+            x.Nombre.Contains(busqueda, StringComparison.OrdinalIgnoreCase) ||
+            x.CodigoBarras.Contains(busqueda, StringComparison.OrdinalIgnoreCase));
+    private int TotalPaginas => Math.Max(1, (int)Math.Ceiling(ProductosFiltrados.Count() / (double)TamanoPagina));
+    private IEnumerable<ProductoSalida> ProductosPagina =>
+        ProductosFiltrados.Skip(paginaActual * TamanoPagina).Take(TamanoPagina);
+    private IEnumerable<CategoriaSalida> CategoriasParaEdicion =>
+        categorias.Where(x => x.IdEstado == 1 || x.IdCategoria == productoModificar.IdCategoria);
+    private bool categoriaActualEditadaInactiva =>
+        categorias.FirstOrDefault(x => x.IdCategoria == productoModificar.IdCategoria)?.IdEstado == 2;
+
     protected override async Task OnInitializedAsync()
     {
+        var estado = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        esAdministrador = estado.User.IsInRole("Administrador");
         await CargarDatos();
     }
 
-    // Productos y categorías se cargan en paralelo porque el formulario
-    // necesita ambos catálogos antes de poder mostrarse correctamente.
     private async Task CargarDatos()
     {
         cargando = true;
         mensajeError = null;
-
         try
         {
             var productosTask = ProductoService.ObtenerTodosAsync();
             var categoriasTask = CategoriaService.ObtenerTodosAsync();
-
-            await Task.WhenAll(productosTask, categoriasTask);
-
+            var categoriasActivasTask = CategoriaService.ObtenerActivasAsync();
+            await Task.WhenAll(productosTask, categoriasTask, categoriasActivasTask);
             productos = await productosTask;
             categorias = await categoriasTask;
+            categoriasActivas = await categoriasActivasTask;
+            paginaActual = Math.Min(paginaActual, TotalPaginas - 1);
         }
         catch (Exception ex)
         {
-            productos = new();
-            categorias = new();
             mensajeError = $"No fue posible cargar los datos: {ex.Message}";
         }
-        finally
-        {
-            cargando = false;
-        }
+        finally { cargando = false; }
     }
 
     private async Task CrearProducto()
     {
         procesando = true;
         LimpiarMensajes();
-
         try
         {
-            var producto = await ProductoService.CrearAsync(productoGuardar);
-
-            if (producto is null)
-            {
-                mensajeError = "No fue posible registrar el producto.";
-                return;
-            }
-
-            productoGuardar = new ProductoGuardar();
+            var creado = await ProductoService.CrearAsync(productoGuardar);
+            if (creado is null) { mensajeError = "La API no devolvió el producto creado."; return; }
+            productoGuardar = new();
             mensajeExito = "Producto registrado correctamente.";
-
             await CargarDatos();
         }
-        catch (Exception ex)
-        {
-            mensajeError = $"No fue posible registrar el producto: {ex.Message}";
-        }
-        finally
-        {
-            procesando = false;
-        }
+        catch (Exception ex) { mensajeError = $"No fue posible registrar el producto: {ex.Message}"; }
+        finally { procesando = false; }
     }
 
-    // Copia los datos del producto seleccionado a un DTO de edición
-    // independiente, para no mutar directamente el objeto de la tabla.
     private void PrepararEdicion(ProductoSalida producto)
     {
         LimpiarMensajes();
-
-        productoModificar = new ProductoModificar
+        productoModificar = new()
         {
             IdProducto = producto.IdProducto,
             Nombre = producto.Nombre,
@@ -318,7 +306,6 @@
             IdEstado = producto.IdEstado,
             IdCategoria = producto.IdCategoria
         };
-
         editando = true;
     }
 
@@ -326,51 +313,24 @@
     {
         procesando = true;
         LimpiarMensajes();
-
         try
         {
-            var producto = await ProductoService.ModificarAsync(productoModificar);
-
-            if (producto is null)
-            {
-                mensajeError = "No fue posible modificar el producto.";
-                return;
-            }
-
+            var modificado = await ProductoService.ModificarAsync(productoModificar);
+            if (modificado is null) { mensajeError = "La API no devolvió el producto modificado."; return; }
             editando = false;
-            productoModificar = new ProductoModificar();
+            productoModificar = new();
             mensajeExito = "Producto modificado correctamente.";
-
             await CargarDatos();
         }
-        catch (Exception ex)
-        {
-            mensajeError = $"No fue posible modificar el producto: {ex.Message}";
-        }
-        finally
-        {
-            procesando = false;
-        }
+        catch (Exception ex) { mensajeError = $"No fue posible modificar el producto: {ex.Message}"; }
+        finally { procesando = false; }
     }
 
-    private void CancelarEdicion()
-    {
-        editando = false;
-        productoModificar = new ProductoModificar();
-        LimpiarMensajes();
-    }
-
-    private string ObtenerNombreCategoria(int idCategoria)
-    {
-        return categorias
-                   .FirstOrDefault(x => x.IdCategoria == idCategoria)
-                   ?.Nombre
-               ?? $"Categoría #{idCategoria}";
-    }
-
-    private void LimpiarMensajes()
-    {
-        mensajeError = null;
-        mensajeExito = null;
-    }
+    private void CancelarEdicion() { editando = false; productoModificar = new(); LimpiarMensajes(); }
+    private string NombreCategoria(int id) => categorias.FirstOrDefault(x => x.IdCategoria == id)?.Nombre ?? $"Categoría #{id}";
+    private static string NombreEstado(int id) => id switch { 5 => "Disponible", 6 => "No disponible", _ => $"Estado {id}" };
+    private void CambiarBusqueda(ChangeEventArgs e) { busqueda = e.Value?.ToString() ?? string.Empty; paginaActual = 0; }
+    private void PaginaAnterior() { if (paginaActual > 0) paginaActual--; }
+    private void PaginaSiguiente() { if (paginaActual < TotalPaginas - 1) paginaActual++; }
+    private void LimpiarMensajes() { mensajeError = null; mensajeExito = null; }
 }
