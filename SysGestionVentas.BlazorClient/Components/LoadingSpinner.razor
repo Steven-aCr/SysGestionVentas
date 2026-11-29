@@ -1,5 +1,35 @@
-﻿<h3>LoadingSpinner</h3>
+﻿@* ============================================================
+   LoadingSpinner.razor
+   Componente reutilizable de indicador de carga.
+   Uso:  <LoadingSpinner />
+         <LoadingSpinner Message="Procesando..." />
+         <LoadingSpinner Size="sm" />
+   ============================================================ *@
+
+@if (Visible)
+{
+    <div class="d-flex flex-column align-items-center justify-content-center @ContainerClass" role="status" aria-live="polite">
+        <div class="spinner-border @SpinnerClass" aria-hidden="true"></div>
+        @if (!string.IsNullOrWhiteSpace(Message))
+        {
+            <p class="text-muted small mt-2 mb-0">@Message</p>
+        }
+    </div>
+}
 
 @code {
+    /// <summary>Texto mostrado debajo del spinner.</summary>
+    [Parameter] public string? Message { get; set; }
 
+    /// <summary>"sm" para spinner pequeño; cualquier otro valor usa el tamaño normal.</summary>
+    [Parameter] public string Size { get; set; } = "md";
+
+    /// <summary>Clases adicionales para el div contenedor.</summary>
+    [Parameter] public string ContainerClass { get; set; } = "p-5";
+
+    /// <summary>Controla si el spinner se muestra. Útil para usarlo con @if externo.</summary>
+    [Parameter] public bool Visible { get; set; } = true;
+
+    private string SpinnerClass =>
+        Size == "sm" ? "spinner-border-sm text-primary" : "text-primary";
 }

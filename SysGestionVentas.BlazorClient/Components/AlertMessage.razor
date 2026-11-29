@@ -1,5 +1,63 @@
-﻿<h3>AlertMessage</h3>
+﻿@* ============================================================
+   AlertMessage.razor
+   Componente reutilizable para mostrar mensajes de alerta.
+
+   Uso básico:
+     <AlertMessage Type="success" Message="@mensajeExito" />
+     <AlertMessage Type="danger"  Message="@mensajeError" />
+     <AlertMessage Type="warning" Message="@mensajeWarning" Dismissible="true"
+                   OnDismiss="@(() => mensajeWarning = null)" />
+
+   Si Message es null o vacío el componente no renderiza nada.
+   ============================================================ *@
+
+@if (!string.IsNullOrWhiteSpace(Message))
+{
+    <div class="alert alert-@Type @(Dismissible ? "alert-dismissible" : "")"
+         role="alert"
+         aria-live="polite">
+
+        @if (!string.IsNullOrWhiteSpace(Icon))
+        {
+            <span class="me-2" aria-hidden="true">@Icon</span>
+        }
+
+        <span>@Message</span>
+
+        @if (Dismissible)
+        {
+            <button type="button"
+                    class="btn-close"
+                    aria-label="Cerrar"
+                    @onclick="Dismiss">
+                ✕
+            </button>
+        }
+    </div>
+}
 
 @code {
+    /// <summary>
+    /// Tipo de alerta: "success" | "danger" | "warning" | "info"
+    /// Mapea directamente a la clase CSS alert-{Type}.
+    /// </summary>
+    [Parameter] public string Type { get; set; } = "info";
 
+    /// <summary>Texto del mensaje. Si es null o vacío no se renderiza el componente.</summary>
+    [Parameter] public string? Message { get; set; }
+
+    /// <summary>Icono opcional (emoji o texto) mostrado antes del mensaje.</summary>
+    [Parameter] public string? Icon { get; set; }
+
+    /// <summary>Muestra el botón de cierre cuando es true.</summary>
+    [Parameter] public bool Dismissible { get; set; }
+
+    /// <summary>Callback invocado al cerrar la alerta. Generalmente limpia la variable del mensaje.</summary>
+    [Parameter] public EventCallback OnDismiss { get; set; }
+
+    private async Task Dismiss()
+    {
+        if (OnDismiss.HasDelegate)
+            await OnDismiss.InvokeAsync();
+    }
 }

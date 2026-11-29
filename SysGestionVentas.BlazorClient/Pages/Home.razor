@@ -1,16 +1,38 @@
-﻿@page "/"
+﻿@* ============================================================
+   Home.razor  —  / y /home
+   Página de inicio pública.  Sin lógica de negocio.
+   ============================================================ *@
+
+@page "/"
 @page "/home"
 
-<PageTitle>Inicio - SysGestionVentas</PageTitle>
+<PageTitle>Inicio · SysGestionVentas</PageTitle>
 
-<div class="container text-center mt-5">
-    <h1 class="display-4 fw-bold">SysGestionVentas</h1>
-    <p class="lead text-muted mt-3">
-        Sistema de gestión de ventas e inventario conectado a la API REST de Spring Boot.
-    </p>
+<div style="min-height:60vh;display:grid;place-items:center;padding:40px 24px">
+    <div style="text-align:center;max-width:480px">
 
-    <div class="mt-4 d-flex justify-content-center gap-2 flex-wrap">
-        <a href="/catalogo" class="btn btn-outline-primary btn-lg px-4">Ver catálogo</a>
-        <a href="/login" class="btn btn-primary btn-lg px-4">Iniciar sesión</a>
+        <div style="font-size:56px;line-height:1;margin-bottom:16px" aria-hidden="true">🛍</div>
+
+        <h1 style="font-size:32px;letter-spacing:-.03em;margin:0 0 12px">
+            SysGestionVentas
+        </h1>
+
+        <p class="text-muted" style="font-size:16px;margin:0 0 32px;line-height:1.6">
+            Sistema de gestión de ventas e inventario.
+        </p>
+
+        <div class="d-flex justify-content-center gap-3 flex-wrap">
+            <a href="/catalogo"
+               class="btn-outline-primary"
+               style="padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:600">
+                Ver catálogo
+            </a>
+            <a href="/login"
+               class="btn-primary"
+               style="padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:600;color:#fff">
+                Iniciar sesión
+            </a>
+        </div>
+
     </div>
 </div>

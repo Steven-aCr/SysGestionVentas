@@ -1,5 +1,11 @@
-﻿@page "/login"
+﻿@* ============================================================
+   Login.razor  —  /login
+   Página de inicio de sesión.
+   Sin cambios en la lógica: solo actualiza el marcado para
+   adoptar el sistema de diseño del prototipo.
+   ============================================================ *@
 
+@page "/login"
 @using SysGestionVentas.ApiClient.DTOs.Auth
 @using SysGestionVentas.ApiClient.Services.Interfaces
 
@@ -7,61 +13,80 @@
 @inject JwtAuthenticationStateProvider AuthProvider
 @inject NavigationManager Navigation
 
-<div class="container mt-5 d-flex justify-content-center">
-    <div class="card shadow p-4" style="width: 100%; max-width: 400px;">
-        <h3 class="text-center mb-4">Iniciar Sesión</h3>
+<PageTitle>Iniciar sesión · SysGestionVentas</PageTitle>
 
-        <EditForm Model="@loginModel" OnValidSubmit="HandleLogin">
-            <DataAnnotationsValidator />
+<div class="login-mesh">
+    <div class="login-wrapper">
 
-            <div class="mb-3">
-                <label class="form-label">Correo electrónico o nombre de usuario</label>
-                <input type="text"
-                       class="form-control"
-                       @bind="loginModel.Identificador"
-                       placeholder="correo@ejemplo.com o usuario"
-                       required />
-            </div>
+        <div class="login-logo" aria-hidden="true">🛍</div>
 
-            <div class="mb-3">
-                <label class="form-label">Contraseña</label>
-                <input type="password"
-                       class="form-control"
-                       @bind="loginModel.Password"
-                       placeholder="••••••••"
-                       required />
-            </div>
+        <h1>Bienvenido de nuevo</h1>
+        <p>Gestiona tu tienda o consulta el catálogo.</p>
 
-            <button type="submit"
-                    class="btn btn-primary w-100 mt-2"
-                    disabled="@cargando">
+        <div class="login-card">
+            <EditForm Model="@loginModel" OnValidSubmit="HandleLogin">
+                <DataAnnotationsValidator />
 
-                @if (cargando)
-                {
-                    <span class="spinner-border spinner-border-sm me-2"
-                          role="status"></span>
-                    <span>Iniciando sesión...</span>
-                }
-                else
-                {
-                    <span>Ingresar</span>
-                }
-            </button>
-        </EditForm>
+                <div class="mb-3">
+                    <label class="form-label" for="login-id">
+                        Correo electrónico o nombre de usuario
+                    </label>
+                    <input id="login-id"
+                           type="text"
+                           class="form-control"
+                           placeholder="correo@ejemplo.com"
+                           autocomplete="username"
+                           @bind="loginModel.Identificador"
+                           required />
+                </div>
 
-        @if (cargando)
-        {
-            <p class="text-muted small text-center mt-3 mb-0">
-                Si el servidor estaba inactivo, la primera respuesta puede tardar hasta un minuto.
-            </p>
-        }
+                <div class="mb-3">
+                    <label class="form-label" for="login-pw">
+                        Contraseña
+                    </label>
+                    <input id="login-pw"
+                           type="password"
+                           class="form-control"
+                           placeholder="••••••••"
+                           autocomplete="current-password"
+                           @bind="loginModel.Password"
+                           required />
+                </div>
 
-        @if (!string.IsNullOrWhiteSpace(mensajeError))
-        {
-            <div class="alert alert-danger mt-3 text-center" role="alert">
-                @mensajeError
-            </div>
-        }
+                <button type="submit"
+                        class="btn-primary w-100"
+                        style="padding:12px;border-radius:8px;margin-top:4px"
+                        disabled="@cargando">
+
+                    @if (cargando)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                        <span>Iniciando sesión…</span>
+                    }
+                    else
+                    {
+                        <span>Ingresar</span>
+                    }
+                </button>
+
+            </EditForm>
+
+            @if (cargando)
+            {
+                <p class="text-muted small text-center mt-3 mb-0">
+                    Si el servidor estaba inactivo, la primera respuesta
+                    puede tardar hasta un minuto.
+                </p>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(mensajeError))
+            {
+                <div class="alert alert-danger mt-3" role="alert">
+                    @mensajeError
+                </div>
+            }
+        </div>
+
     </div>
 </div>
 
@@ -82,13 +107,10 @@
         {
             var result = await AuthService.LoginAsync(loginModel);
 
-            if (result is not null &&
-                !string.IsNullOrWhiteSpace(result.Token))
+            if (result is not null && !string.IsNullOrWhiteSpace(result.Token))
             {
-                // Guarda el JWT en localStorage y notifica a toda la app
                 await AuthProvider.MarkUserAsAuthenticatedAsync(result.Token);
 
-                // Solo se aceptan rutas locales
                 var destino = !string.IsNullOrWhiteSpace(ReturnUrl)
                               && Uri.IsWellFormedUriString(ReturnUrl, UriKind.Relative)
                     ? ReturnUrl

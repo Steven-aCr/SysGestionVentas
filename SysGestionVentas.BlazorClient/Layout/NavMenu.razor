@@ -1,156 +1,174 @@
-﻿
+﻿@* ============================================================
+   NavMenu.razor
+   Sidebar de navegación principal.
+   Respeta los roles Administrador / Cliente exactamente como
+   los expone la API.  No cambia ninguna ruta existente.
+   ============================================================ *@
+
 @using Microsoft.AspNetCore.Components.Authorization
 
-<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="/">SysGestionVentas</a>
-        <button title="Mostrar u ocultar navegación"
-                class="navbar-toggler"
-                @onclick="ToggleNavMenu">
-            <span class="navbar-toggler-icon"></span>
-        </button>
+<nav class="sidebar @(collapsed ? "" : "open")"
+     id="sidebar"
+     aria-label="Navegación principal">
+
+    @* ---- Marca ---- *@
+    <a href="/" class="sidebar-brand">
+        <span class="sidebar-brand-icon" aria-hidden="true">🛍</span>
+        SysGestionVentas
+    </a>
+
+    @* ---- Sección PRINCIPAL (siempre visible) ---- *@
+    <div class="nav-section-title">Principal</div>
+
+    <NavLink href="/" Match="NavLinkMatch.All">
+        Inicio
+    </NavLink>
+
+    <NavLink href="/catalogo">
+        Catálogo público
+    </NavLink>
+
+    @* ---- Sección CONSULTAS (Cliente y Administrador) ---- *@
+    <AuthorizeView Roles="Cliente,Administrador">
+        <Authorized>
+            <div class="nav-section-title">Consultas</div>
+
+            <NavLink href="/productos">
+                Productos
+            </NavLink>
+
+            <NavLink href="/categorias">
+                Categorías
+            </NavLink>
+        </Authorized>
+    </AuthorizeView>
+
+    @* ---- Sección ADMINISTRACIÓN (solo Administrador) ---- *@
+    <AuthorizeView Roles="Administrador">
+        <Authorized>
+            <div class="nav-section-title">Administración</div>
+
+            <NavLink href="/inventario">
+                Inventario
+            </NavLink>
+
+            <NavLink href="/movimientoinventario">
+                Movimientos
+            </NavLink>
+
+            <NavLink href="/compras">
+                Compras
+            </NavLink>
+
+            <NavLink href="/ventas">
+                Ventas
+            </NavLink>
+
+            <NavLink href="/descuentos">
+                Descuentos
+            </NavLink>
+
+            <div class="nav-section-title">Personas</div>
+
+            <NavLink href="/admin/clientes">
+                Clientes
+            </NavLink>
+
+            <NavLink href="/admin/proveedores">
+                Proveedores
+            </NavLink>
+
+            <NavLink href="/admin/empleados">
+                Empleados
+            </NavLink>
+
+            <NavLink href="/admin/departamentos">
+                Departamentos
+            </NavLink>
+
+            <div class="nav-section-title">Seguridad</div>
+
+            <NavLink href="/admin/usuario">
+                Usuarios
+            </NavLink>
+
+            <NavLink href="/admin/roles-permisos">
+                Roles y permisos
+            </NavLink>
+
+            <NavLink href="/admin/permisos">
+                Permisos
+            </NavLink>
+        </Authorized>
+    </AuthorizeView>
+
+    <div class="sidebar-spacer"></div>
+
+    @* ---- Sesión ---- *@
+    <AuthorizeView>
+        <Authorized Context="authCtx">
+            <div class="sidebar-session">
+                <div class="avatar" aria-hidden="true">
+                    @Iniciales(authCtx.User.Identity?.Name)
+                </div>
+                <div class="sidebar-session-info">
+                    <strong>@authCtx.User.Identity?.Name</strong>
+                    <span>
+                        @if (authCtx.User.IsInRole("Administrador"))
+                        {
+                            <span>Administrador</span>
+                        }
+                        else
+                        {
+                            <span>Cliente</span>
+                        }
+                    </span>
+                </div>
+                <a href="/logout" title="Cerrar sesión" aria-label="Cerrar sesión"
+                   style="color:var(--mut);font-size:18px;line-height:1;text-decoration:none">
+                    ⏻
+                </a>
+            </div>
+        </Authorized>
+
+        <NotAuthorized>
+            <div class="nav-section-title">Cuenta</div>
+            <NavLink href="/login">
+                Iniciar sesión
+            </NavLink>
+        </NotAuthorized>
+    </AuthorizeView>
+</nav>
+
+@* Overlay para cerrar el sidebar en móvil *@
+@if (!collapsed)
+{
+    <div class="sidebar-overlay"
+         style="display:none"
+         @onclick="CloseSidebar"
+         aria-hidden="true">
     </div>
-</div>
-
-<div class="nav-scrollable @(collapseNavMenu ? "nav-collapsed" : "")">
-    <nav class="flex-column" aria-label="Navegación principal">
-
-        <div class="nav-section-title">PRINCIPAL</div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">
-                Inicio
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="/catalogo">
-                Catálogo público
-            </NavLink>
-        </div>
-
-        <AuthorizeView Roles="Cliente,Administrador">
-            <Authorized>
-                <div class="nav-section-title">CONSULTAS</div>
-
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="/productos">
-                        Productos
-                    </NavLink>
-                </div>
-
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="/categorias">
-                        Categorías
-                    </NavLink>
-                </div>
-            </Authorized>
-        </AuthorizeView>
-
-        <AuthorizeView Roles="Administrador">
-            <Authorized>
-                <div class="nav-section-title">ADMINISTRACIÓN</div>
-
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="/inventario">
-                        Inventario
-                    </NavLink>
-                </div>
-
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="/movimientoinventario">
-                        Movimientos
-                    </NavLink>
-                </div>
-
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="/admin/usuario">
-                        Usuarios
-                    </NavLink>
-                </div>
-
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="/admin/permisos">
-                        Permisos
-                    </NavLink>
-                </div>
-
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="/admin/roles-permisos">
-                        Roles y permisos
-                    </NavLink>
-                </div>
-
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="/admin/clientes">
-                        Clientes
-                    </NavLink>
-                </div>
-
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="/admin/proveedores">
-                        Proveedores
-                    </NavLink>
-                </div>
-
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="/compras">
-                        Compras
-                    </NavLink>
-                </div>
-
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="/ventas">
-                        Ventas
-                    </NavLink>
-                </div>
-
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="/admin/departamentos">
-                        Departamentos
-                    </NavLink>
-                </div>
-
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="/admin/empleados">
-                        Empleados
-                    </NavLink>
-                </div>
-
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="/descuentos">
-                        Descuentos
-                    </NavLink>
-                </div>
-            </Authorized>
-        </AuthorizeView>
-
-        <AuthorizeView>
-            <Authorized>
-                <div class="nav-item px-3 nav-session-link">
-                    <NavLink class="nav-link" href="/logout">
-                        Cerrar sesión
-                    </NavLink>
-                </div>
-            </Authorized>
-
-            <NotAuthorized>
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="/login">
-                        Iniciar sesión
-                    </NavLink>
-                </div>
-            </NotAuthorized>
-        </AuthorizeView>
-
-    </nav>
-</div>
+}
 
 @code {
-    private bool collapseNavMenu;
+    private bool collapsed = true;
 
-    private void ToggleNavMenu()
+    /// <summary>
+    /// Permite que MainLayout abra/cierre el sidebar en móvil.
+    /// </summary>
+    public void Toggle() { collapsed = !collapsed; StateHasChanged(); }
+
+    private void CloseSidebar() { collapsed = true; }
+
+    private static string Iniciales(string? nombre)
     {
-        collapseNavMenu = !collapseNavMenu;
+        if (string.IsNullOrWhiteSpace(nombre)) return "?";
+
+        return string.Concat(
+            nombre
+                .Split(new[] { ' ', '@', '.' }, StringSplitOptions.RemoveEmptyEntries)
+                .Take(2)
+                .Select(p => char.ToUpper(p[0]))
+        );
     }
 }
