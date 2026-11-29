@@ -1,0 +1,117 @@
+﻿@page "/admin/departamentos/{Id:int}"
+@using Microsoft.AspNetCore.Authorization
+@using SysGestionVentas.ApiClient.DTOs.Departamento
+@using SysGestionVentas.ApiClient.Services.Interfaces
+@attribute [Authorize(Roles = "Administrador")]
+@inject IDepartamentoApiService DepartamentoService
+
+<PageTitle>Detalle de departamento</PageTitle>
+
+<div class="container mt-4">
+    <a href="/admin/departamentos"
+       class="btn btn-outline-secondary mb-3">
+        Volver a departamentos
+    </a>
+
+    @if (cargando)
+    {
+        <div class="text-center p-5">
+            <div class="spinner-border text-primary"></div>
+            <p class="mt-2">Cargando departamento...</p>
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(error))
+    {
+        <div class="alert alert-warning">@error</div>
+    }
+    else if (departamento is not null)
+    {
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>Información del departamento</strong>
+
+                <span class="badge @(departamento.IdEstado == 1
+                    ? "bg-success"
+                    : "bg-secondary")">
+                    @Estado(departamento.IdEstado)
+                </span>
+            </div>
+
+            <div class="card-body">
+                <h1 class="h3">@departamento.Nombre</h1>
+
+                <p class="text-muted">
+                    @(string.IsNullOrWhiteSpace(departamento.Descripcion)
+                        ? "Sin descripción"
+                        : departamento.Descripcion)
+                </p>
+
+                <hr />
+
+                <dl class="row mb-0">
+                    <dt class="col-sm-3">Identificador</dt>
+                    <dd class="col-sm-9">@departamento.IdDepartamento</dd>
+
+                    <dt class="col-sm-3">Nombre</dt>
+                    <dd class="col-sm-9">@departamento.Nombre</dd>
+
+                    <dt class="col-sm-3">Descripción</dt>
+                    <dd class="col-sm-9">
+                        @(string.IsNullOrWhiteSpace(departamento.Descripcion)
+                            ? "Sin descripción"
+                            : departamento.Descripcion)
+                    </dd>
+
+                    <dt class="col-sm-3">Fecha de creación</dt>
+                    <dd class="col-sm-9">
+                        @departamento.FechaCreacion.ToString("dd/MM/yyyy HH:mm")
+                    </dd>
+
+                    <dt class="col-sm-3">Estado</dt>
+                    <dd class="col-sm-9">@Estado(departamento.IdEstado)</dd>
+                </dl>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private DepartamentoSalida? departamento;
+    private bool cargando = true;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        cargando = true;
+        error = null;
+
+        try
+        {
+            departamento =
+                await DepartamentoService.ObtenerPorIdAsync(Id);
+
+            if (departamento is null)
+                error = "Departamento no encontrado.";
+        }
+        catch (Exception ex)
+        {
+            error =
+                $"No fue posible consultar el departamento: {ex.Message}";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private static string Estado(int id) =>
+        id switch
+        {
+            1 => "Activo",
+            2 => "Inactivo",
+            _ => $"Estado {id}"
+        };
+}

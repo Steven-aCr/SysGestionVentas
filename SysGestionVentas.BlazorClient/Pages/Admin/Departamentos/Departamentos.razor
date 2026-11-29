@@ -1,0 +1,545 @@
+﻿@page "/admin/departamentos"
+@using Microsoft.AspNetCore.Authorization
+@using SysGestionVentas.ApiClient.DTOs.Departamento
+@using SysGestionVentas.ApiClient.Services.Interfaces
+@attribute [Authorize(Roles = "Administrador")]
+@inject IDepartamentoApiService DepartamentoService
+
+<PageTitle>Departamentos</PageTitle>
+
+<div class="container mt-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="mb-1">Gestión de departamentos</h2>
+            <p class="text-muted mb-0">
+                Administra los departamentos de la empresa.
+            </p>
+        </div>
+
+        <button class="btn btn-outline-secondary"
+                @onclick="CargarDepartamentos"
+                disabled="@cargando">
+            Actualizar
+        </button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(mensajeError))
+    {
+        <div class="alert alert-danger" role="alert">
+            @mensajeError
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(mensajeExito))
+    {
+        <div class="alert alert-success" role="alert">
+            @mensajeExito
+        </div>
+    }
+
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        @(editando ? "Modificar departamento" : "Nuevo departamento")
+                    </h5>
+                </div>
+
+                <div class="card-body">
+                    @if (editando)
+                    {
+                        <EditForm Model="@departamentoModificar"
+                                  OnValidSubmit="ModificarDepartamento">
+
+                            <DataAnnotationsValidator />
+                            <ValidationSummary />
+
+                            <div class="mb-3">
+                                <label class="form-label">Nombre</label>
+                                <InputText class="form-control"
+                                           @bind-Value="departamentoModificar.Nombre" />
+                                <ValidationMessage For="@(() => departamentoModificar.Nombre)" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Descripción</label>
+                                <InputTextArea class="form-control"
+                                               rows="3"
+                                               @bind-Value="departamentoModificar.Descripcion" />
+                                <ValidationMessage For="@(() => departamentoModificar.Descripcion)" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Estado</label>
+                                <InputSelect class="form-select"
+                                             @bind-Value="departamentoModificar.IdEstado">
+                                    <option value="1">Activo</option>
+                                    <option value="2">Inactivo</option>
+                                </InputSelect>
+                                <ValidationMessage For="@(() => departamentoModificar.IdEstado)" />
+                            </div>
+
+                            <div class="d-grid gap-2">
+                                <button type="submit"
+                                        class="btn btn-primary"
+                                        disabled="@procesando">
+                                    @(procesando ? "Guardando..." : "Guardar cambios")
+                                </button>
+
+                                <button type="button"
+                                        class="btn btn-outline-secondary"
+                                        @onclick="CancelarEdicion"
+                                        disabled="@procesando">
+                                    Cancelar
+                                </button>
+                            </div>
+                        </EditForm>
+                    }
+                    else
+                    {
+                        <EditForm Model="@departamentoGuardar"
+                                  OnValidSubmit="CrearDepartamento">
+
+                            <DataAnnotationsValidator />
+                            <ValidationSummary />
+
+                            <div class="mb-3">
+                                <label class="form-label">Nombre</label>
+                                <InputText class="form-control"
+                                           @bind-Value="departamentoGuardar.Nombre" />
+                                <ValidationMessage For="@(() => departamentoGuardar.Nombre)" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Descripción</label>
+                                <InputTextArea class="form-control"
+                                               rows="3"
+                                               @bind-Value="departamentoGuardar.Descripcion" />
+                                <ValidationMessage For="@(() => departamentoGuardar.Descripcion)" />
+                            </div>
+
+                            <button type="submit"
+                                    class="btn btn-primary w-100"
+                                    disabled="@procesando">
+                                @(procesando ? "Registrando..." : "Registrar departamento")
+                            </button>
+                        </EditForm>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">
+                        Departamentos registrados (@DepartamentosFiltrados.Count())
+                    </h5>
+                </div>
+
+                <div class="card-body border-bottom">
+                    <div class="row g-2">
+                        <div class="col-md-8">
+                            <label class="form-label">Buscar</label>
+                            <InputText class="form-control"
+                                       placeholder="Nombre del departamento..."
+                                       @bind-Value="busqueda"
+                                       @bind-Value:event="oninput" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Estado</label>
+                            <InputSelect class="form-select" @bind-Value="filtroEstado">
+                                <option value="0">Todos</option>
+                                <option value="1">Activo</option>
+                                <option value="2">Inactivo</option>
+                            </InputSelect>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-body p-0">
+                    @if (cargando)
+                    {
+                        <div class="text-center p-5">
+                            <div class="spinner-border text-primary" role="status"></div>
+                            <p class="text-muted mt-2 mb-0">
+                                Cargando departamentos...
+                            </p>
+                        </div>
+                    }
+                    else if (!DepartamentosFiltrados.Any())
+                    {
+                        <div class="p-4 text-center text-muted">
+                            No hay departamentos que coincidan con la búsqueda.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Nombre</th>
+                                        <th>Descripción</th>
+                                        <th>Estado</th>
+                                        <th class="text-end">Acciones</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+                                    @foreach (var departamento in DepartamentosPagina)
+                                    {
+                                        <tr>
+                                            <td>@departamento.IdDepartamento</td>
+
+                                            <td class="fw-semibold">
+                                                <a href="@($"/admin/departamentos/{departamento.IdDepartamento}")">
+                                                    @departamento.Nombre
+                                                </a>
+                                            </td>
+
+                                            <td>
+                                                @(string.IsNullOrWhiteSpace(departamento.Descripcion)
+                                                    ? "—"
+                                                    : departamento.Descripcion)
+                                            </td>
+
+                                            <td>
+                                                <span class="badge @(departamento.IdEstado == 1
+                                                    ? "bg-success"
+                                                    : "bg-secondary")">
+                                                    @NombreEstado(departamento.IdEstado)
+                                                </span>
+                                            </td>
+
+                                            <td class="text-end">
+                                                <a class="btn btn-sm btn-outline-info me-1"
+                                                   href="@($"/admin/departamentos/{departamento.IdDepartamento}")">
+                                                    Detalle
+                                                </a>
+
+                                                <button class="btn btn-sm btn-outline-primary me-1"
+                                                        @onclick="() => PrepararEdicion(departamento)">
+                                                    Editar
+                                                </button>
+
+                                                @if (departamento.IdEstado == 1)
+                                                {
+                                                    <button class="btn btn-sm btn-outline-danger"
+                                                            @onclick="() => SolicitarDesactivacion(departamento.IdDepartamento)"
+                                                            disabled="@procesando">
+                                                        Desactivar
+                                                    </button>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-3">
+                            <small class="text-muted">
+                                Página @PaginaVisible de @TotalPaginas
+                            </small>
+
+                            <div class="btn-group">
+                                <button class="btn btn-sm btn-outline-secondary"
+                                        @onclick="PaginaAnterior"
+                                        disabled="@(paginaActual == 0)">
+                                    Anterior
+                                </button>
+
+                                <button class="btn btn-sm btn-outline-secondary"
+                                        @onclick="PaginaSiguiente"
+                                        disabled="@(paginaActual >= TotalPaginas - 1)">
+                                    Siguiente
+                                </button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (idPendienteDesactivar.HasValue)
+{
+    <div class="modal d-block" tabindex="-1"
+         style="background:rgba(0,0,0,.45)">
+
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Desactivar departamento</h5>
+                    <button type="button"
+                            class="btn-close"
+                            @onclick="CancelarDesactivacion">
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    ¿Deseas desactivar el departamento
+                    #@idPendienteDesactivar?
+
+                    El registro no se eliminará físicamente.
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary"
+                            @onclick="CancelarDesactivacion"
+                            disabled="@procesando">
+                        Cancelar
+                    </button>
+
+                    <button class="btn btn-danger"
+                            @onclick="ConfirmarDesactivacion"
+                            disabled="@procesando">
+                        @(procesando ? "Procesando..." : "Confirmar desactivación")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<DepartamentoSalida> departamentos = new();
+
+    private DepartamentoGuardar departamentoGuardar = new();
+
+    private DepartamentoModificar departamentoModificar = new();
+
+    private bool cargando;
+    private bool procesando;
+    private bool editando;
+
+    private int paginaActual;
+    private const int TamanoPagina = 10;
+
+    private int filtroEstado;
+    private string busqueda = string.Empty;
+
+    private int? idPendienteDesactivar;
+
+    private string? mensajeError;
+    private string? mensajeExito;
+
+    private IEnumerable<DepartamentoSalida> DepartamentosFiltrados =>
+        departamentos.Where(d =>
+            (string.IsNullOrWhiteSpace(busqueda) ||
+             d.Nombre.Contains(busqueda, StringComparison.OrdinalIgnoreCase)) &&
+            (filtroEstado == 0 || d.IdEstado == filtroEstado)
+        );
+
+    private int TotalPaginas =>
+        Math.Max(1, (int)Math.Ceiling(
+            DepartamentosFiltrados.Count() / (double)TamanoPagina));
+
+    private int PaginaVisible => paginaActual + 1;
+
+    private IEnumerable<DepartamentoSalida> DepartamentosPagina =>
+        DepartamentosFiltrados
+            .Skip(paginaActual * TamanoPagina)
+            .Take(TamanoPagina);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDepartamentos();
+    }
+
+    private async Task CargarDepartamentos()
+    {
+        cargando = true;
+        mensajeError = null;
+
+        try
+        {
+            departamentos = await DepartamentoService.ObtenerTodosAsync();
+
+            paginaActual = Math.Min(paginaActual, TotalPaginas - 1);
+        }
+        catch (Exception ex)
+        {
+            departamentos = new();
+            mensajeError =
+                $"No fue posible cargar los departamentos: {ex.Message}";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private async Task CrearDepartamento()
+    {
+        procesando = true;
+        LimpiarMensajes();
+
+        try
+        {
+            var creado =
+                await DepartamentoService.CrearAsync(departamentoGuardar);
+
+            if (creado is null)
+            {
+                mensajeError =
+                    "La API no devolvió el departamento registrado.";
+                return;
+            }
+
+            departamentoGuardar = new();
+            mensajeExito = "Departamento registrado correctamente.";
+
+            await CargarDepartamentos();
+        }
+        catch (Exception ex)
+        {
+            mensajeError =
+                $"No fue posible registrar el departamento: {ex.Message}";
+        }
+        finally
+        {
+            procesando = false;
+        }
+    }
+
+    private void PrepararEdicion(DepartamentoSalida departamento)
+    {
+        LimpiarMensajes();
+
+        departamentoModificar = new()
+        {
+            IdDepartamento = departamento.IdDepartamento,
+            Nombre = departamento.Nombre,
+            Descripcion = departamento.Descripcion,
+            IdEstado = departamento.IdEstado
+        };
+
+        editando = true;
+    }
+
+    private async Task ModificarDepartamento()
+    {
+        procesando = true;
+        LimpiarMensajes();
+
+        try
+        {
+            var modificado =
+                await DepartamentoService.ModificarAsync(departamentoModificar);
+
+            if (modificado is null)
+            {
+                mensajeError =
+                    "La API no devolvió el departamento modificado.";
+                return;
+            }
+
+            editando = false;
+            departamentoModificar = new();
+
+            mensajeExito = "Departamento modificado correctamente.";
+
+            await CargarDepartamentos();
+        }
+        catch (Exception ex)
+        {
+            mensajeError =
+                $"No fue posible modificar el departamento: {ex.Message}";
+        }
+        finally
+        {
+            procesando = false;
+        }
+    }
+
+    private void CancelarEdicion()
+    {
+        editando = false;
+        departamentoModificar = new();
+        LimpiarMensajes();
+    }
+
+    private void SolicitarDesactivacion(int id)
+    {
+        idPendienteDesactivar = id;
+    }
+
+    private void CancelarDesactivacion()
+    {
+        idPendienteDesactivar = null;
+    }
+
+    private async Task ConfirmarDesactivacion()
+    {
+        if (!idPendienteDesactivar.HasValue)
+            return;
+
+        procesando = true;
+        LimpiarMensajes();
+
+        try
+        {
+            int id = idPendienteDesactivar.Value;
+
+            bool resultado =
+                await DepartamentoService.DesactivarAsync(id);
+
+            if (!resultado)
+            {
+                mensajeError =
+                    "No se encontró el departamento que se intentó desactivar.";
+                return;
+            }
+
+            if (editando && departamentoModificar.IdDepartamento == id)
+                CancelarEdicion();
+
+            idPendienteDesactivar = null;
+
+            mensajeExito = "Departamento desactivado correctamente.";
+
+            await CargarDepartamentos();
+        }
+        catch (Exception ex)
+        {
+            mensajeError =
+                $"No fue posible desactivar el departamento: {ex.Message}";
+        }
+        finally
+        {
+            procesando = false;
+        }
+    }
+
+    private void PaginaAnterior()
+    {
+        if (paginaActual > 0)
+            paginaActual--;
+    }
+
+    private void PaginaSiguiente()
+    {
+        if (paginaActual < TotalPaginas - 1)
+            paginaActual++;
+    }
+
+    private void LimpiarMensajes()
+    {
+        mensajeError = null;
+        mensajeExito = null;
+    }
+
+    private static string NombreEstado(int idEstado) =>
+        idEstado switch
+        {
+            1 => "Activo",
+            2 => "Inactivo",
+            _ => $"Estado {idEstado}"
+        };
+}
