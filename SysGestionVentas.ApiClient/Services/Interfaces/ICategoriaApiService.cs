@@ -1,17 +1,28 @@
-﻿using SysGestionVentas.ApiClient.DTOs.Categoria;
+﻿
+using SysGestionVentas.ApiClient.DTOs.Categoria;
+using SysGestionVentas.ApiClient.DTOs.Paginacion;
 
-namespace SysGestionVentas.ApiClient.Services.Interfaces
+namespace SysGestionVentas.ApiClient.Services.Interfaces;
+
+public interface ICategoriaApiService
 {
-    public interface ICategoriaApiService
-    {
-        Task<List<CategoriaSalida>> ObtenerTodosAsync();
+    Task<List<CategoriaSalida>> ObtenerTodosAsync();
 
-        Task<CategoriaSalida?> ObtenerPorIdAsync(int id);
+    Task<PaginaRespuesta<CategoriaSalida>> ObtenerPaginaAsync(
+        int page = 0,
+        int size = 10);
 
-        Task<CategoriaSalida?> CrearAsync(CategoriaGuardar dto);
+    Task<List<CategoriaSalida>> ObtenerActivasAsync();
 
-        Task<CategoriaSalida?> ModificarAsync(CategoriaModificar dto);
+    Task<PaginaRespuesta<CategoriaSalida>> ObtenerActivasPaginaAsync(
+        int page = 0,
+        int size = 10);
 
-        Task<bool> EliminarAsync(int id);
-    }
+    Task<CategoriaSalida?> ObtenerPorIdAsync(int id);
+
+    Task<CategoriaSalida?> CrearAsync(CategoriaGuardar dto);
+
+    Task<CategoriaSalida?> ModificarAsync(CategoriaModificar dto);
+
+    Task<bool> EliminarAsync(int id);
 }

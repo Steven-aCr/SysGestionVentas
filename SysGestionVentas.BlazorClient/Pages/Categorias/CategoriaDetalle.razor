@@ -1,0 +1,79 @@
+﻿@page "/categorias/{Id:int}"
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using SysGestionVentas.ApiClient.DTOs.Categoria
+@using SysGestionVentas.ApiClient.Services.Interfaces
+@attribute [Authorize(Roles = "Cliente,Administrador")]
+@inject ICategoriaApiService CategoriaService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>Detalle de categoría</PageTitle>
+
+<div class="container mt-4">
+    <a href="/categorias" class="btn btn-outline-secondary mb-3">← Volver a categorías</a>
+    @if (cargando)
+    {
+        <div class="text-center p-5"><div class="spinner-border text-primary"></div><p class="mt-2">Cargando categoría...</p></div>
+    }
+    else if (!string.IsNullOrWhiteSpace(error))
+    {
+        <div class="alert alert-warning">@error</div>
+    }
+    else if (categoria is not null)
+    {
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>Información de la categoría</strong>
+                <span class="badge @(categoria.IdEstado == 1 ? "bg-success" : "bg-secondary")">@Estado(categoria.IdEstado)</span>
+            </div>
+            <div class="card-body">
+                <h1 class="h3">@categoria.Nombre</h1>
+                <p class="text-muted">@(string.IsNullOrWhiteSpace(categoria.Descripcion) ? "Sin descripción" : categoria.Descripcion)</p>
+                <hr />
+                <dl class="row mb-0">
+                    <dt class="col-sm-3">Identificador</dt><dd class="col-sm-9">@categoria.IdCategoria</dd>
+                    <dt class="col-sm-3">Estado</dt><dd class="col-sm-9">@Estado(categoria.IdEstado)</dd>
+                    @if (esAdministrador)
+                    {
+                        <dt class="col-sm-3">Creada por (ID usuario)</dt><dd class="col-sm-9">@categoria.CreadoPorUsuario</dd>
+                    }
+                </dl>
+            </div>
+        </div>
+        @if (esAdministrador && categoria.IdEstado == 2)
+        {
+            <div class="alert alert-warning mt-3">Esta categoría está inactiva. Puedes reactivarla desde la gestión de categorías.</div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private CategoriaSalida? categoria;
+    private bool cargando = true;
+    private bool esAdministrador;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        cargando = true;
+        error = null;
+        try
+        {
+            var auth = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            esAdministrador = auth.User.IsInRole("Administrador");
+            categoria = await CategoriaService.ObtenerPorIdAsync(Id);
+            if (categoria is null) { error = "Categoría no encontrada."; return; }
+
+            if (!esAdministrador && categoria.IdEstado != 1)
+            {
+                categoria = null;
+                error = "La categoría no está disponible para consulta.";
+            }
+        }
+        catch (Exception ex) { error = $"No fue posible consultar la categoría: {ex.Message}"; }
+        finally { cargando = false; }
+    }
+
+    private static string Estado(int id) => id switch { 1 => "Activa", 2 => "Inactiva", _ => $"Estado {id}" };
+}

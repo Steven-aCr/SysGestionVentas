@@ -1,20 +1,24 @@
 ﻿@page "/categorias"
-
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
 @using SysGestionVentas.ApiClient.DTOs.Categoria
 @using SysGestionVentas.ApiClient.Services.Interfaces
-
-@attribute [Authorize(Roles = "Administrador")]
-
+@attribute [Authorize(Roles = "Cliente,Administrador")]
 @inject ICategoriaApiService CategoriaService
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
 <PageTitle>Categorías</PageTitle>
 
 <div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2>Gestión de Categorías</h2>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="mb-1">@(esAdministrador ? "Gestión de categorías" : "Categorías")</h2>
+            <p class="text-muted mb-0">
+                @(esAdministrador ? "Administra las categorías registradas." : "Consulta las categorías disponibles.")
+            </p>
+        </div>
         <button class="btn btn-outline-secondary" @onclick="CargarCategorias" disabled="@cargando">
-            Actualizar
+            <span class="oi oi-reload"></span> Actualizar
         </button>
     </div>
 
@@ -22,87 +26,83 @@
     {
         <div class="alert alert-danger" role="alert">@mensajeError</div>
     }
-
     @if (!string.IsNullOrWhiteSpace(mensajeExito))
     {
         <div class="alert alert-success" role="alert">@mensajeExito</div>
     }
 
-    <div class="row">
-        <div class="col-lg-4 mb-4">
-            <div class="card shadow-sm">
-                <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0">@(editando ? "Modificar Categoría" : "Nueva Categoría")</h5>
-                </div>
-
-                <div class="card-body">
-                    @if (editando)
-                    {
-                        <EditForm Model="@categoriaModificar" OnValidSubmit="@ModificarCategoria">
-                            <DataAnnotationsValidator />
-                            <ValidationSummary />
-
-                            <div class="mb-3">
-                                <label class="form-label">Nombre</label>
-                                <InputText class="form-control" @bind-Value="categoriaModificar.Nombre" />
-                                <ValidationMessage For="@(() => categoriaModificar.Nombre)" />
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Descripción</label>
-                                <InputTextArea class="form-control" rows="3" @bind-Value="categoriaModificar.Descripcion" />
-                                <ValidationMessage For="@(() => categoriaModificar.Descripcion)" />
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Estado</label>
-                                <InputNumber class="form-control" @bind-Value="categoriaModificar.IdEstado" />
-                                <ValidationMessage For="@(() => categoriaModificar.IdEstado)" />
-                            </div>
-
-                            <div class="d-grid gap-2">
-                                <button type="submit" class="btn btn-primary" disabled="@procesando">
-                                    @(procesando ? "Guardando..." : "Guardar cambios")
+    <div class="row g-4">
+        @if (esAdministrador)
+        {
+            <div class="col-lg-4">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">@(editando ? "Modificar categoría" : "Nueva categoría")</h5>
+                    </div>
+                    <div class="card-body">
+                        @if (editando)
+                        {
+                            <EditForm Model="@categoriaModificar" OnValidSubmit="ModificarCategoria">
+                                <DataAnnotationsValidator />
+                                <ValidationSummary />
+                                <div class="mb-3">
+                                    <label class="form-label">Nombre</label>
+                                    <InputText class="form-control" @bind-Value="categoriaModificar.Nombre" />
+                                    <ValidationMessage For="@(() => categoriaModificar.Nombre)" />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Descripción</label>
+                                    <InputTextArea class="form-control" rows="3" @bind-Value="categoriaModificar.Descripcion" />
+                                    <ValidationMessage For="@(() => categoriaModificar.Descripcion)" />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Estado</label>
+                                    <InputSelect class="form-select" @bind-Value="categoriaModificar.IdEstado">
+                                        <option value="1">Activa</option>
+                                        <option value="2">Inactiva</option>
+                                    </InputSelect>
+                                    <ValidationMessage For="@(() => categoriaModificar.IdEstado)" />
+                                </div>
+                                <div class="d-grid gap-2">
+                                    <button type="submit" class="btn btn-primary" disabled="@procesando">
+                                        @(procesando ? "Guardando..." : "Guardar cambios")
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary" @onclick="CancelarEdicion" disabled="@procesando">
+                                        Cancelar
+                                    </button>
+                                </div>
+                            </EditForm>
+                        }
+                        else
+                        {
+                            <EditForm Model="@categoriaGuardar" OnValidSubmit="CrearCategoria">
+                                <DataAnnotationsValidator />
+                                <ValidationSummary />
+                                <div class="mb-3">
+                                    <label class="form-label">Nombre</label>
+                                    <InputText class="form-control" @bind-Value="categoriaGuardar.Nombre" />
+                                    <ValidationMessage For="@(() => categoriaGuardar.Nombre)" />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Descripción</label>
+                                    <InputTextArea class="form-control" rows="3" @bind-Value="categoriaGuardar.Descripcion" />
+                                    <ValidationMessage For="@(() => categoriaGuardar.Descripcion)" />
+                                </div>
+                                <button type="submit" class="btn btn-primary w-100" disabled="@procesando">
+                                    @(procesando ? "Registrando..." : "Registrar categoría")
                                 </button>
-                                <button type="button" class="btn btn-outline-secondary" @onclick="CancelarEdicion" disabled="@procesando">
-                                    Cancelar
-                                </button>
-                            </div>
-                        </EditForm>
-                    }
-                    else
-                    {
-                        <EditForm Model="@categoriaGuardar" OnValidSubmit="@CrearCategoria">
-                            <DataAnnotationsValidator />
-                            <ValidationSummary />
-
-                            <div class="mb-3">
-                                <label class="form-label">Nombre</label>
-                                <InputText class="form-control" @bind-Value="categoriaGuardar.Nombre" />
-                                <ValidationMessage For="@(() => categoriaGuardar.Nombre)" />
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Descripción</label>
-                                <InputTextArea class="form-control" rows="3" @bind-Value="categoriaGuardar.Descripcion" />
-                                <ValidationMessage For="@(() => categoriaGuardar.Descripcion)" />
-                            </div>
-
-                            <button type="submit" class="btn btn-primary w-100" disabled="@procesando">
-                                @(procesando ? "Guardando..." : "Registrar Categoría")
-                            </button>
-                        </EditForm>
-                    }
+                            </EditForm>
+                        }
+                    </div>
                 </div>
             </div>
-        </div>
+        }
 
-        <div class="col-lg-8">
+        <div class="@(esAdministrador ? "col-lg-8" : "col-12")">
             <div class="card shadow-sm">
-                <div class="card-header bg-white">
-                    <h5 class="mb-0">Categorías registradas</h5>
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h5 class="mb-0">Categorías registradas (@categorias.Count)</h5>
                 </div>
-
                 <div class="card-body p-0">
                     @if (cargando)
                     {
@@ -111,9 +111,9 @@
                             <p class="text-muted mt-2 mb-0">Cargando categorías...</p>
                         </div>
                     }
-                    else if (categorias.Count == 0)
+                    else if (!CategoriasFiltradas.Any())
                     {
-                        <div class="p-4 text-center text-muted">No hay categorías registradas.</div>
+                        <div class="p-4 text-center text-muted">No hay categorías que coincidan con la búsqueda.</div>
                     }
                     else
                     {
@@ -128,35 +128,46 @@
                                         <th class="text-end">Acciones</th>
                                     </tr>
                                 </thead>
-
                                 <tbody>
-                                    @foreach (var categoria in categorias)
+                                    @foreach (var categoria in CategoriasPagina)
                                     {
                                         <tr>
                                             <td>@categoria.IdCategoria</td>
-                                            <td class="fw-semibold">@categoria.Nombre</td>
-
-                                            <td>
-                                                @(string.IsNullOrWhiteSpace(categoria.Descripcion) ? "-" : categoria.Descripcion)
+                                            <td class="fw-semibold">
+                                                <a href="@($"/categorias/{categoria.IdCategoria}")">@categoria.Nombre</a>
                                             </td>
-
-                                            <td>@categoria.IdEstado</td>
-
+                                            <td>@(string.IsNullOrWhiteSpace(categoria.Descripcion) ? "—" : categoria.Descripcion)</td>
+                                            <td>
+                                                <span class="badge @(categoria.IdEstado == 1 ? "bg-success" : "bg-secondary")">
+                                                    @NombreEstado(categoria.IdEstado)
+                                                </span>
+                                            </td>
                                             <td class="text-end">
-                                                <button class="btn btn-sm btn-outline-primary me-2" @onclick="() => PrepararEdicion(categoria)">
-                                                    Editar
-                                                </button>
-
-                                                <button class="btn btn-sm btn-outline-danger"
-                                                        @onclick="() => EliminarCategoria(categoria.IdCategoria)"
-                                                        disabled="@procesando">
-                                                    Eliminar
-                                                </button>
+                                                <a class="btn btn-sm btn-outline-info me-1" href="@($"/categorias/{categoria.IdCategoria}")">Detalle</a>
+                                                @if (esAdministrador)
+                                                {
+                                                    <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => PrepararEdicion(categoria)">Editar</button>
+                                                    @if (categoria.IdEstado == 1)
+                                                    {
+                                                        <button class="btn btn-sm btn-outline-danger"
+                                                                @onclick="() => SolicitarDesactivacion(categoria.IdCategoria)"
+                                                                disabled="@procesando">
+                                                            Desactivar
+                                                        </button>
+                                                    }
+                                                }
                                             </td>
                                         </tr>
                                     }
                                 </tbody>
                             </table>
+                        </div>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-3">
+                            <small class="text-muted">Página @PaginaVisible de @TotalPaginas</small>
+                            <div class="btn-group">
+                                <button class="btn btn-sm btn-outline-secondary" @onclick="PaginaAnterior" disabled="@(paginaActual == 0)">Anterior</button>
+                                <button class="btn btn-sm btn-outline-secondary" @onclick="PaginaSiguiente" disabled="@(paginaActual >= TotalPaginas - 1)">Siguiente</button>
+                            </div>
                         </div>
                     }
                 </div>
@@ -165,20 +176,55 @@
     </div>
 </div>
 
+@if (idCategoriaPendienteDesactivar.HasValue)
+{
+    <div class="modal d-block" tabindex="-1" style="background:rgba(0,0,0,.45)">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Desactivar categoría</h5>
+                    <button type="button" class="btn-close" @onclick="CancelarDesactivacion"></button>
+                </div>
+                <div class="modal-body">
+                    ¿Deseas desactivar la categoría #@idCategoriaPendienteDesactivar? La categoría no se eliminará físicamente.
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary" @onclick="CancelarDesactivacion" disabled="@procesando">Cancelar</button>
+                    <button class="btn btn-danger" @onclick="ConfirmarDesactivacion" disabled="@procesando">
+                        @(procesando ? "Procesando..." : "Confirmar desactivación")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private List<CategoriaSalida> categorias = new();
     private CategoriaGuardar categoriaGuardar = new();
     private CategoriaModificar categoriaModificar = new();
-
+    private bool esAdministrador;
     private bool cargando;
     private bool procesando;
     private bool editando;
-
+    private int paginaActual;
+    private const int TamanoPagina = 10;
+    private int? idCategoriaPendienteDesactivar;
     private string? mensajeError;
     private string? mensajeExito;
 
+    // No se filtra por estado: el administrador visualiza activas e inactivas.
+    private IEnumerable<CategoriaSalida> CategoriasFiltradas => categorias;
+
+    private int TotalPaginas => Math.Max(1, (int)Math.Ceiling(CategoriasFiltradas.Count() / (double)TamanoPagina));
+    private int PaginaVisible => paginaActual + 1;
+    private IEnumerable<CategoriaSalida> CategoriasPagina =>
+        CategoriasFiltradas.Skip(paginaActual * TamanoPagina).Take(TamanoPagina);
+
     protected override async Task OnInitializedAsync()
     {
+        var estado = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        esAdministrador = estado.User.IsInRole("Administrador");
         await CargarCategorias();
     }
 
@@ -186,10 +232,12 @@
     {
         cargando = true;
         mensajeError = null;
-
         try
         {
-            categorias = await CategoriaService.ObtenerTodosAsync();
+            categorias = esAdministrador
+                ? await CategoriaService.ObtenerTodosAsync()
+                : await CategoriaService.ObtenerActivasAsync();
+            paginaActual = Math.Min(paginaActual, TotalPaginas - 1);
         }
         catch (Exception ex)
         {
@@ -206,46 +254,35 @@
     {
         procesando = true;
         LimpiarMensajes();
-
         try
         {
-            var categoria = await CategoriaService.CrearAsync(categoriaGuardar);
-
-            if (categoria is null)
+            var creada = await CategoriaService.CrearAsync(categoriaGuardar);
+            if (creada is null)
             {
-                mensajeError = "No fue posible registrar la categoría.";
+                mensajeError = "La API no devolvió la categoría creada.";
                 return;
             }
-
-            categoriaGuardar = new CategoriaGuardar();
+            categoriaGuardar = new();
             mensajeExito = "Categoría registrada correctamente.";
-
             await CargarCategorias();
         }
         catch (Exception ex)
         {
             mensajeError = $"No fue posible registrar la categoría: {ex.Message}";
         }
-        finally
-        {
-            procesando = false;
-        }
+        finally { procesando = false; }
     }
 
-    // Copia los datos de la fila seleccionada a un DTO de edición
-    // independiente, para no mutar directamente el objeto de la tabla.
     private void PrepararEdicion(CategoriaSalida categoria)
     {
         LimpiarMensajes();
-
-        categoriaModificar = new CategoriaModificar
+        categoriaModificar = new()
         {
             IdCategoria = categoria.IdCategoria,
             Nombre = categoria.Nombre,
             Descripcion = categoria.Descripcion,
             IdEstado = categoria.IdEstado
         };
-
         editando = true;
     }
 
@@ -253,79 +290,63 @@
     {
         procesando = true;
         LimpiarMensajes();
-
         try
         {
-            var categoria = await CategoriaService.ModificarAsync(categoriaModificar);
-
-            if (categoria is null)
+            var modificada = await CategoriaService.ModificarAsync(categoriaModificar);
+            if (modificada is null)
             {
-                mensajeError = "No fue posible modificar la categoría.";
+                mensajeError = "La API no devolvió la categoría modificada.";
                 return;
             }
-
             editando = false;
-            categoriaModificar = new CategoriaModificar();
+            categoriaModificar = new();
             mensajeExito = "Categoría modificada correctamente.";
-
             await CargarCategorias();
         }
         catch (Exception ex)
         {
             mensajeError = $"No fue posible modificar la categoría: {ex.Message}";
         }
-        finally
-        {
-            procesando = false;
-        }
+        finally { procesando = false; }
     }
 
-    private async Task EliminarCategoria(int id)
+    private void SolicitarDesactivacion(int id) => idCategoriaPendienteDesactivar = id;
+
+    private async Task ConfirmarDesactivacion()
     {
+        if (!idCategoriaPendienteDesactivar.HasValue) return;
         procesando = true;
         LimpiarMensajes();
-
         try
         {
-            var eliminada = await CategoriaService.EliminarAsync(id);
-
-            if (!eliminada)
+            var id = idCategoriaPendienteDesactivar.Value;
+            var resultado = await CategoriaService.EliminarAsync(id);
+            if (!resultado)
             {
-                mensajeError = "La categoría no existe.";
+                mensajeError = "No se encontró la categoría que se intentó desactivar.";
                 return;
             }
-
-            // Si la categoría eliminada era la que estaba en edición,
-            // se cierra el formulario para no dejarlo apuntando a un registro inexistente.
-            if (categoriaModificar.IdCategoria == id)
-            {
-                CancelarEdicion();
-            }
-
-            mensajeExito = "Categoría eliminada correctamente.";
-
+            if (editando && categoriaModificar.IdCategoria == id) CancelarEdicion();
+            idCategoriaPendienteDesactivar = null;
+            mensajeExito = "Categoría desactivada correctamente.";
             await CargarCategorias();
         }
         catch (Exception ex)
         {
-            mensajeError = $"No fue posible eliminar la categoría: {ex.Message}";
+            mensajeError = $"No fue posible desactivar la categoría: {ex.Message}";
         }
-        finally
-        {
-            procesando = false;
-        }
+        finally { procesando = false; }
     }
 
+    private void CancelarDesactivacion() => idCategoriaPendienteDesactivar = null;
     private void CancelarEdicion()
     {
         editando = false;
-        categoriaModificar = new CategoriaModificar();
+        categoriaModificar = new();
         LimpiarMensajes();
     }
-
-    private void LimpiarMensajes()
-    {
-        mensajeError = null;
-        mensajeExito = null;
-    }
+    private void PaginaAnterior() { if (paginaActual > 0) paginaActual--; }
+    private void PaginaSiguiente() { if (paginaActual < TotalPaginas - 1) paginaActual++; }
+    private void LimpiarMensajes() { mensajeError = null; mensajeExito = null; }
+    private static string NombreEstado(int id) => id switch { 1 => "Activa", 2 => "Inactiva", _ => $"Estado {id}" };
 }
