@@ -1,11 +1,13 @@
 ﻿using SysGestionVentas.ApiClient.DTOs.Inventario;
-namespace SysGestionVentas.ApiClient.Services.Interfaces
+using SysGestionVentas.ApiClient.DTOs.Paginacion;
+
+namespace SysGestionVentas.ApiClient.Services.Interfaces;
+
+public interface IInventarioApiService
 {
-    public interface IInventarioApiService
-    {
-        Task<List<InventarioSalida>> ObtenerTodosAsync();
-        Task<InventarioSalida?> ObtenerPorProductoAsync(int idProducto);
-        Task<InventarioSalida?> CrearAsync(InventarioGuardar dto);
-        Task<InventarioSalida?> ModificarAsync(InventarioModificar dto);
-    }
+    Task<List<InventarioSalida>> ObtenerTodosAsync();
+    Task<PaginaRespuesta<InventarioSalida>> ObtenerPaginaAsync(int page = 0, int size = 10);
+    Task<InventarioSalida?> ObtenerPorProductoAsync(int idProducto);
+    Task<InventarioSalida?> CrearAsync(InventarioGuardar dto);
+    Task<InventarioSalida?> ModificarAsync(InventarioModificar dto);
 }

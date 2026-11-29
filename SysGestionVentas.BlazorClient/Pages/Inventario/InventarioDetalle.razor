@@ -1,0 +1,122 @@
+﻿@page "/inventario/{Id:int}"
+@using Microsoft.AspNetCore.Authorization
+@using SysGestionVentas.ApiClient.DTOs.Inventario
+@using SysGestionVentas.ApiClient.DTOs.Producto
+@using SysGestionVentas.ApiClient.DTOs.MovimientoInventario
+@using SysGestionVentas.ApiClient.Services.Interfaces
+@attribute [Authorize(Roles = "Administrador")]
+@inject IInventarioApiService InventarioService
+@inject IProductoApiService ProductoService
+@inject IMovimientoInventarioApiService MovimientoService
+
+<PageTitle>Detalle de inventario</PageTitle>
+
+<div class="container mt-4">
+    <a href="/inventario" class="btn btn-outline-secondary mb-3">← Volver a inventario</a>
+    @if (cargando)
+    {
+        <div class="text-center p-5"><div class="spinner-border text-primary"></div><p class="mt-2">Cargando detalle...</p></div>
+    }
+    else if (!string.IsNullOrWhiteSpace(error))
+    {
+        <div class="alert alert-warning">@error</div>
+    }
+    else if (inventario is not null)
+    {
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div><h2 class="mb-1">Inventario #@inventario.IdInventario</h2><p class="text-muted mb-0">@nombreProducto</p></div>
+            <a class="btn btn-primary" href="@($"/movimientoinventario?inventario={inventario.IdInventario}")">Ver historial completo</a>
+        </div>
+
+        @if (inventario.StockActual == 0)
+        {
+            <div class="alert alert-danger">Sin existencias disponibles.</div>
+        }
+        else if (inventario.StockActual <= inventario.StockMinimo)
+        {
+            <div class="alert alert-warning">Stock bajo: las existencias están en o por debajo del mínimo configurado.</div>
+        }
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-3"><div class="card h-100"><div class="card-body"><small class="text-muted">Stock actual</small><div class="display-6 fw-bold">@inventario.StockActual</div></div></div></div>
+            <div class="col-md-3"><div class="card h-100"><div class="card-body"><small class="text-muted">Stock mínimo</small><div class="display-6">@inventario.StockMinimo</div></div></div></div>
+            <div class="col-md-3"><div class="card h-100"><div class="card-body"><small class="text-muted">Precio de compra</small><div class="h3">$@inventario.PrecioCompra.ToString("F2")</div></div></div></div>
+            <div class="col-md-3"><div class="card h-100"><div class="card-body"><small class="text-muted">Precio de venta</small><div class="h3">$@inventario.PrecioVenta.ToString("F2")</div></div></div></div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header d-flex justify-content-between"><strong>Información del producto</strong><span class="badge @(inventario.IdEstado == 7 ? "bg-success" : "bg-secondary")">@EstadoInventario(inventario.IdEstado)</span></div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-3">Producto</dt><dd class="col-sm-9">@nombreProducto</dd>
+                    <dt class="col-sm-3">Código de barras</dt><dd class="col-sm-9">@(producto?.CodigoBarras ?? "—")</dd>
+                    <dt class="col-sm-3">ID de producto</dt><dd class="col-sm-9">@inventario.IdProducto</dd>
+                    <dt class="col-sm-3">Fecha de registro</dt><dd class="col-sm-9">@inventario.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header"><strong>Movimientos recientes</strong></div>
+            <div class="card-body p-0">
+                @if (movimientos.Count == 0)
+                {
+                    <p class="text-muted p-3 mb-0">No hay movimientos registrados para este inventario.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light"><tr><th>ID</th><th>Fecha</th><th>Tipo</th><th>Cantidad</th><th>Costo unitario</th><th>Notas</th></tr></thead>
+                            <tbody>
+                                @foreach (var movimiento in movimientos.Take(10))
+                                {
+                                    <tr>
+                                        <td><a href="@($"/movimientoinventario/{movimiento.IdMovimientoInventario}")">#@movimiento.IdMovimientoInventario</a></td>
+                                        <td>@movimiento.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</td>
+                                        <td>@NombreTipo(movimiento.IdTipoMovimiento)</td>
+                                        <td>@movimiento.Cantidad</td>
+                                        <td>$@movimiento.CostoUnitario.ToString("F2")</td>
+                                        <td>@(string.IsNullOrWhiteSpace(movimiento.Notas) ? "—" : movimiento.Notas)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private InventarioSalida? inventario;
+    private ProductoSalida? producto;
+    private List<MovimientoInventarioSalida> movimientos = new();
+    private string nombreProducto = "—";
+    private bool cargando = true;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        cargando = true;
+        error = null;
+        try
+        {
+            // La API no expone GET /api/inventario/{id}; se localiza en el listado paginado.
+            var inventarios = await InventarioService.ObtenerTodosAsync();
+            inventario = inventarios.FirstOrDefault(x => x.IdInventario == Id);
+            if (inventario is null) { error = "No se encontró el registro de inventario."; return; }
+
+            producto = await ProductoService.ObtenerPorIdAsync(inventario.IdProducto);
+            nombreProducto = producto?.Nombre ?? $"Producto #{inventario.IdProducto}";
+            movimientos = await MovimientoService.ObtenerPorInventarioAsync(Id);
+        }
+        catch (Exception ex) { error = $"No fue posible consultar el inventario: {ex.Message}"; }
+        finally { cargando = false; }
+    }
+
+    private static string EstadoInventario(int id) => id switch { 7 => "Disponible", 8 => "Inactivo", _ => $"Estado {id}" };
+    private static string NombreTipo(int id) => id switch { 1 => "Entrada", 2 => "Salida", 3 => "Ajuste", 4 => "Devolución", _ => $"Tipo {id}" };
+}

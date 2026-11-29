@@ -1,522 +1,284 @@
 ﻿@page "/inventario"
-
 @using Microsoft.AspNetCore.Authorization
 @using SysGestionVentas.ApiClient.DTOs.Inventario
+@using SysGestionVentas.ApiClient.DTOs.Producto
 @using SysGestionVentas.ApiClient.Services.Interfaces
-
 @attribute [Authorize(Roles = "Administrador")]
-
 @inject IInventarioApiService InventarioService
+@inject IProductoApiService ProductoService
 
 <PageTitle>Inventario</PageTitle>
 
 <div class="container mt-4">
-
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2>Gestión de Inventario</h2>
-
-        <button class="btn btn-outline-secondary"
-                @onclick="CargarInventario"
-                disabled="@cargando">
-            Actualizar
-        </button>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="mb-1">Gestión de inventario</h2>
+            <p class="text-muted mb-0">Control de existencias, precios y niveles mínimos.</p>
+        </div>
+        <button class="btn btn-outline-secondary" @onclick="CargarDatos" disabled="@cargando">Actualizar</button>
     </div>
 
-    @if (!string.IsNullOrWhiteSpace(mensajeError))
-    {
-        <div class="alert alert-danger">
-            @mensajeError
-        </div>
-    }
+    @if (!string.IsNullOrWhiteSpace(mensajeError)) { <div class="alert alert-danger">@mensajeError</div> }
+    @if (!string.IsNullOrWhiteSpace(mensajeExito)) { <div class="alert alert-success">@mensajeExito</div> }
 
-    @if (!string.IsNullOrWhiteSpace(mensajeExito))
-    {
-        <div class="alert alert-success">
-            @mensajeExito
-        </div>
-    }
-
-    <div class="row">
-
-        <div class="col-lg-4 mb-4">
-
+    <div class="row g-4">
+        <div class="col-lg-4">
             <div class="card shadow-sm">
-
                 <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0">
-                        @(editando
-                            ? "Modificar inventario"
-                            : "Nuevo inventario")
-                    </h5>
+                    <h5 class="mb-0">@(editando ? "Modificar inventario" : "Registrar existencias iniciales")</h5>
                 </div>
-
                 <div class="card-body">
-
                     @if (editando)
                     {
-                        <EditForm Model="@inventarioModificar"
-                                  OnValidSubmit="@ModificarInventario">
-
+                        <EditForm Model="@inventarioModificar" OnValidSubmit="ModificarInventario">
                             <DataAnnotationsValidator />
                             <ValidationSummary />
-
                             <div class="mb-3">
-                                <label class="form-label">
-                                    Precio de compra
-                                </label>
-
-                                <InputNumber class="form-control"
-                                             @bind-Value="inventarioModificar.PrecioCompra" />
-
+                                <label class="form-label">Precio de compra</label>
+                                <InputNumber class="form-control" @bind-Value="inventarioModificar.PrecioCompra" />
                                 <ValidationMessage For="@(() => inventarioModificar.PrecioCompra)" />
                             </div>
-
                             <div class="mb-3">
-                                <label class="form-label">
-                                    Precio de venta
-                                </label>
-
-                                <InputNumber class="form-control"
-                                             @bind-Value="inventarioModificar.PrecioVenta" />
-
+                                <label class="form-label">Precio de venta</label>
+                                <InputNumber class="form-control" @bind-Value="inventarioModificar.PrecioVenta" />
                                 <ValidationMessage For="@(() => inventarioModificar.PrecioVenta)" />
                             </div>
-
                             <div class="mb-3">
-                                <label class="form-label">
-                                    Stock mínimo
-                                </label>
-
-                                <InputNumber class="form-control"
-                                             @bind-Value="inventarioModificar.StockMinimo" />
-
+                                <label class="form-label">Stock mínimo</label>
+                                <InputNumber class="form-control" @bind-Value="inventarioModificar.StockMinimo" />
                                 <ValidationMessage For="@(() => inventarioModificar.StockMinimo)" />
                             </div>
-
                             <div class="mb-3">
-                                <label class="form-label">
-                                    Estado
-                                </label>
-
-                                <InputNumber class="form-control"
-                                             @bind-Value="inventarioModificar.IdEstado" />
-
+                                <label class="form-label">Estado</label>
+                                <InputSelect class="form-select" @bind-Value="inventarioModificar.IdEstado">
+                                    <option value="7">Disponible</option>
+                                    <option value="8">Inactivo</option>
+                                </InputSelect>
                                 <ValidationMessage For="@(() => inventarioModificar.IdEstado)" />
                             </div>
-
-                            <div class="d-grid gap-2">
-
-                                <button type="submit"
-                                        class="btn btn-primary"
-                                        disabled="@procesando">
-
-                                    @(procesando
-                                        ? "Guardando..."
-                                        : "Guardar cambios")
-
-                                </button>
-
-                                <button type="button"
-                                        class="btn btn-outline-secondary"
-                                        @onclick="CancelarEdicion"
-                                        disabled="@procesando">
-
-                                    Cancelar
-
-                                </button>
-
+                            <div class="alert alert-info small">
+                                Las existencias actuales no se modifican desde este formulario. Registra entradas, salidas o ajustes en Movimientos para conservar el historial.
                             </div>
-
+                            <div class="d-grid gap-2">
+                                <button class="btn btn-primary" type="submit" disabled="@procesando">@(procesando ? "Guardando..." : "Guardar cambios")</button>
+                                <button class="btn btn-outline-secondary" type="button" @onclick="CancelarEdicion" disabled="@procesando">Cancelar</button>
+                            </div>
                         </EditForm>
                     }
                     else
                     {
-                        <EditForm Model="@inventarioGuardar"
-                                  OnValidSubmit="@CrearInventario">
-
+                        <EditForm Model="@inventarioGuardar" OnValidSubmit="CrearInventario">
                             <DataAnnotationsValidator />
                             <ValidationSummary />
-
                             <div class="mb-3">
-                                <label class="form-label">
-                                    ID Producto
-                                </label>
-
-                                <InputNumber class="form-control"
-                                             @bind-Value="inventarioGuardar.IdProducto" />
-
+                                <label class="form-label">Producto sin inventario</label>
+                                <InputSelect class="form-select" @bind-Value="inventarioGuardar.IdProducto">
+                                    <option value="0">Seleccione un producto</option>
+                                    @foreach (var producto in ProductosSinInventario)
+                                    {
+                                        <option value="@producto.IdProducto">@producto.Nombre — @producto.CodigoBarras</option>
+                                    }
+                                </InputSelect>
                                 <ValidationMessage For="@(() => inventarioGuardar.IdProducto)" />
                             </div>
-
                             <div class="mb-3">
-                                <label class="form-label">
-                                    Precio de compra
-                                </label>
-
-                                <InputNumber class="form-control"
-                                             @bind-Value="inventarioGuardar.PrecioCompra" />
-
+                                <label class="form-label">Precio de compra inicial</label>
+                                <InputNumber class="form-control" @bind-Value="inventarioGuardar.PrecioCompra" />
                                 <ValidationMessage For="@(() => inventarioGuardar.PrecioCompra)" />
                             </div>
-
                             <div class="mb-3">
-                                <label class="form-label">
-                                    Stock actual
-                                </label>
-
-                                <InputNumber class="form-control"
-                                             @bind-Value="inventarioGuardar.StockActual" />
-
+                                <label class="form-label">Precio de venta</label>
+                                <InputNumber class="form-control" @bind-Value="inventarioGuardar.PrecioVenta" />
+                                <ValidationMessage For="@(() => inventarioGuardar.PrecioVenta)" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Existencias iniciales</label>
+                                <InputNumber class="form-control" @bind-Value="inventarioGuardar.StockActual" />
                                 <ValidationMessage For="@(() => inventarioGuardar.StockActual)" />
                             </div>
-
                             <div class="mb-3">
-                                <label class="form-label">
-                                    Stock mínimo
-                                </label>
-
-                                <InputNumber class="form-control"
-                                             @bind-Value="inventarioGuardar.StockMinimo" />
-
+                                <label class="form-label">Stock mínimo</label>
+                                <InputNumber class="form-control" @bind-Value="inventarioGuardar.StockMinimo" />
                                 <ValidationMessage For="@(() => inventarioGuardar.StockMinimo)" />
                             </div>
-
-                            <button type="submit"
-                                    class="btn btn-primary w-100"
-                                    disabled="@procesando">
-
-                                @(procesando
-                                    ? "Guardando..."
-                                    : "Registrar inventario")
-
+                            <div class="alert alert-info small">
+                                Si registras existencias iniciales mayores que cero, la API genera automáticamente el movimiento de entrada y la capa PEPS correspondiente. No debes registrar ese movimiento manualmente.
+                            </div>
+                            <button class="btn btn-primary w-100" type="submit" disabled="@(procesando || !ProductosSinInventario.Any())">
+                                @(procesando ? "Registrando..." : "Registrar inventario")
                             </button>
-
+                            @if (!ProductosSinInventario.Any())
+                            {
+                                <p class="text-muted small mt-3 mb-0">No hay productos disponibles sin un registro de inventario.</p>
+                            }
                         </EditForm>
                     }
-
                 </div>
-
             </div>
-
         </div>
 
         <div class="col-lg-8">
-
             <div class="card shadow-sm">
-
-                <div class="card-header bg-white">
-                    <h5 class="mb-0">
-                        Registros de inventario
-                    </h5>
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h5 class="mb-0">Registros de inventario (@InventariosFiltrados.Count())</h5>
+                    <input class="form-control" style="max-width:270px" placeholder="Buscar producto o código..."
+                           value="@busqueda" @oninput="CambiarBusqueda" />
                 </div>
-
                 <div class="card-body p-0">
-
                     @if (cargando)
                     {
-                        <div class="text-center p-5">
-
-                            <div class="spinner-border text-primary"
-                                 role="status">
-                            </div>
-
-                            <p class="mt-2 mb-0 text-muted">
-                                Cargando inventario...
-                            </p>
-
-                        </div>
+                        <div class="text-center p-5"><div class="spinner-border text-primary"></div><p class="text-muted mt-2">Cargando inventario...</p></div>
                     }
-                    else if (inventarios.Count == 0)
+                    else if (!InventariosFiltrados.Any())
                     {
-                        <div class="p-4 text-center text-muted">
-                            No hay registros de inventario.
-                        </div>
+                        <div class="p-4 text-center text-muted">No hay registros de inventario que coincidan.</div>
                     }
                     else
                     {
                         <div class="table-responsive">
-
                             <table class="table table-hover align-middle mb-0">
-
                                 <thead class="table-light">
-
-                                    <tr>
-                                        <th>ID</th>
-                                        <th>Producto</th>
-                                        <th>Compra</th>
-                                        <th>Venta</th>
-                                        <th>Stock</th>
-                                        <th>Mínimo</th>
-                                        <th>Estado</th>
-                                        <th>Acciones</th>
-                                    </tr>
-
+                                    <tr><th>ID</th><th>Producto</th><th>Compra</th><th>Venta</th><th>Stock</th><th>Mínimo</th><th>Estado</th><th>Acciones</th></tr>
                                 </thead>
-
                                 <tbody>
-
-                                    @foreach (var item in inventarios)
+                                    @foreach (var item in InventariosPagina)
                                     {
                                         <tr>
-
+                                            <td>@item.IdInventario</td>
                                             <td>
-                                                @item.IdInventario
+                                                <strong>@NombreProducto(item.IdProducto)</strong>
+                                                <div><small class="text-muted">Producto #@item.IdProducto</small></div>
                                             </td>
-
-                                            <td>
-                                                @item.IdProducto
+                                            <td>$@item.PrecioCompra.ToString("F2")</td>
+                                            <td>$@item.PrecioVenta.ToString("F2")</td>
+                                            <td><span class="badge @ClaseStock(item)">@item.StockActual</span></td>
+                                            <td>@item.StockMinimo</td>
+                                            <td><span class="badge @(item.IdEstado == 7 ? "bg-success" : "bg-secondary")">@EstadoInventario(item.IdEstado)</span></td>
+                                            <td class="text-nowrap">
+                                                <a class="btn btn-sm btn-outline-info" href="@($"/inventario/{item.IdInventario}")">Detalle</a>
+                                                <button class="btn btn-sm btn-outline-primary" @onclick="() => PrepararEdicion(item)">Editar</button>
+                                                <a class="btn btn-sm btn-outline-secondary" href="@($"/movimientoinventario?inventario={item.IdInventario}")">Movimientos</a>
                                             </td>
-
-                                            <td>
-                                                $@item.PrecioCompra.ToString("F2")
-                                            </td>
-
-                                            <td>
-                                                $@item.PrecioVenta.ToString("F2")
-                                            </td>
-
-                                            <td>
-
-                                                <span class="badge @ClaseStock(item)">
-                                                    @item.StockActual
-                                                </span>
-
-                                            </td>
-
-                                            <td>
-                                                @item.StockMinimo
-                                            </td>
-
-                                            <td>
-                                                @item.IdEstado
-                                            </td>
-
-                                            <td>
-
-                                                <button class="btn btn-sm btn-outline-primary"
-                                                        @onclick="() => PrepararEdicion(item)">
-                                                    Editar
-                                                </button>
-
-                                                <a class="btn btn-sm btn-outline-secondary ms-1"
-                                                   href="@($"/movimientoinventario?inventario={item.IdInventario}")">
-                                                    Movimientos
-                                                </a>
-
-                                            </td>
-
                                         </tr>
                                     }
-
                                 </tbody>
-
                             </table>
-
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center p-3">
+                            <small class="text-muted">Página @(paginaActual + 1) de @TotalPaginas</small>
+                            <div class="btn-group">
+                                <button class="btn btn-sm btn-outline-secondary" @onclick="PaginaAnterior" disabled="@(paginaActual == 0)">Anterior</button>
+                                <button class="btn btn-sm btn-outline-secondary" @onclick="PaginaSiguiente" disabled="@(paginaActual >= TotalPaginas - 1)">Siguiente</button>
+                            </div>
                         </div>
                     }
-
                 </div>
-
             </div>
-
         </div>
-
     </div>
-
 </div>
 
 @code {
-
     private List<InventarioSalida> inventarios = new();
-
+    private List<ProductoSalida> productos = new();
     private InventarioGuardar inventarioGuardar = new();
-
     private InventarioModificar inventarioModificar = new();
-
     private bool cargando;
-
     private bool procesando;
-
     private bool editando;
-
+    private string busqueda = string.Empty;
+    private int paginaActual;
+    private const int TamanoPagina = 10;
     private string? mensajeError;
-
     private string? mensajeExito;
 
+    private IEnumerable<ProductoSalida> ProductosSinInventario =>
+        productos.Where(p => p.IdEstado == 5 && inventarios.All(i => i.IdProducto != p.IdProducto));
+    private IEnumerable<InventarioSalida> InventariosFiltrados =>
+        inventarios.Where(i =>
+        {
+            var p = productos.FirstOrDefault(x => x.IdProducto == i.IdProducto);
+            return string.IsNullOrWhiteSpace(busqueda) ||
+                   (p?.Nombre.Contains(busqueda, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                   (p?.CodigoBarras.Contains(busqueda, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                   i.IdInventario.ToString().Contains(busqueda, StringComparison.OrdinalIgnoreCase);
+        });
+    private int TotalPaginas => Math.Max(1, (int)Math.Ceiling(InventariosFiltrados.Count() / (double)TamanoPagina));
+    private IEnumerable<InventarioSalida> InventariosPagina =>
+        InventariosFiltrados.Skip(paginaActual * TamanoPagina).Take(TamanoPagina);
 
-    protected override async Task OnInitializedAsync()
-    {
-        await CargarInventario();
-    }
+    protected override async Task OnInitializedAsync() => await CargarDatos();
 
-
-    private async Task CargarInventario()
+    private async Task CargarDatos()
     {
         cargando = true;
-
         mensajeError = null;
-
         try
         {
-            inventarios =
-                await InventarioService.ObtenerTodosAsync();
+            var inventarioTask = InventarioService.ObtenerTodosAsync();
+            var productosTask = ProductoService.ObtenerTodosAsync();
+            await Task.WhenAll(inventarioTask, productosTask);
+            inventarios = await inventarioTask;
+            productos = await productosTask;
+            paginaActual = Math.Min(paginaActual, TotalPaginas - 1);
         }
-        catch (Exception ex)
-        {
-            inventarios = new();
-
-            mensajeError =
-                $"No fue posible cargar el inventario: {ex.Message}";
-        }
-        finally
-        {
-            cargando = false;
-        }
+        catch (Exception ex) { mensajeError = $"No fue posible cargar inventario: {ex.Message}"; }
+        finally { cargando = false; }
     }
-
 
     private async Task CrearInventario()
     {
         procesando = true;
-
         LimpiarMensajes();
-
         try
         {
-            var creado =
-                await InventarioService.CrearAsync(
-                    inventarioGuardar);
-
-            if (creado is null)
-            {
-                mensajeError =
-                    "No fue posible registrar el inventario.";
-
-                return;
-            }
-
-            inventarioGuardar =
-                new InventarioGuardar();
-
-            mensajeExito =
-                "Inventario registrado correctamente.";
-
-            await CargarInventario();
+            var creado = await InventarioService.CrearAsync(inventarioGuardar);
+            if (creado is null) { mensajeError = "La API no devolvió el inventario creado."; return; }
+            inventarioGuardar = new();
+            mensajeExito = "Inventario registrado correctamente. Las existencias iniciales se procesaron desde la API.";
+            await CargarDatos();
         }
-        catch (Exception ex)
-        {
-            mensajeError =
-                $"No fue posible registrar el inventario: {ex.Message}";
-        }
-        finally
-        {
-            procesando = false;
-        }
+        catch (Exception ex) { mensajeError = $"No fue posible registrar el inventario: {ex.Message}"; }
+        finally { procesando = false; }
     }
 
-
-    private void PrepararEdicion(
-        InventarioSalida item)
+    private void PrepararEdicion(InventarioSalida item)
     {
         LimpiarMensajes();
-
-        inventarioModificar =
-            new InventarioModificar
-            {
-                IdInventario =
-                    item.IdInventario,
-
-                PrecioCompra =
-                    item.PrecioCompra,
-
-                PrecioVenta =
-                    item.PrecioVenta,
-
-                StockMinimo =
-                    item.StockMinimo,
-
-                IdEstado =
-                    item.IdEstado
-            };
-
+        inventarioModificar = new()
+        {
+            IdInventario = item.IdInventario,
+            PrecioCompra = item.PrecioCompra,
+            PrecioVenta = item.PrecioVenta,
+            StockMinimo = item.StockMinimo,
+            IdEstado = item.IdEstado
+        };
         editando = true;
     }
-
 
     private async Task ModificarInventario()
     {
         procesando = true;
-
         LimpiarMensajes();
-
         try
         {
-            var modificado =
-                await InventarioService.ModificarAsync(
-                    inventarioModificar);
-
-            if (modificado is null)
-            {
-                mensajeError =
-                    "No fue posible modificar el inventario.";
-
-                return;
-            }
-
-            inventarioModificar =
-                new InventarioModificar();
-
+            var actualizado = await InventarioService.ModificarAsync(inventarioModificar);
+            if (actualizado is null) { mensajeError = "La API no devolvió el inventario modificado."; return; }
             editando = false;
-
-            mensajeExito =
-                "Inventario modificado correctamente.";
-
-            await CargarInventario();
+            inventarioModificar = new();
+            mensajeExito = "Inventario modificado correctamente.";
+            await CargarDatos();
         }
-        catch (Exception ex)
-        {
-            mensajeError =
-                $"No fue posible modificar el inventario: {ex.Message}";
-        }
-        finally
-        {
-            procesando = false;
-        }
+        catch (Exception ex) { mensajeError = $"No fue posible modificar el inventario: {ex.Message}"; }
+        finally { procesando = false; }
     }
 
-
-    private void CancelarEdicion()
-    {
-        inventarioModificar =
-            new InventarioModificar();
-
-        editando = false;
-
-        LimpiarMensajes();
-    }
-
-
-    private static string ClaseStock(
-        InventarioSalida item)
-    {
-        if (item.StockActual <= 0)
-        {
-            return "bg-danger";
-        }
-
-        if (item.StockActual <= item.StockMinimo)
-        {
-            return "bg-warning text-dark";
-        }
-
-        return "bg-success";
-    }
-
-
-    private void LimpiarMensajes()
-    {
-        mensajeError = null;
-
-        mensajeExito = null;
-    }
+    private void CancelarEdicion() { editando = false; inventarioModificar = new(); LimpiarMensajes(); }
+    private string NombreProducto(int id) => productos.FirstOrDefault(x => x.IdProducto == id)?.Nombre ?? $"Producto #{id}";
+    private static string EstadoInventario(int id) => id switch { 7 => "Disponible", 8 => "Inactivo", _ => $"Estado {id}" };
+    private static string ClaseStock(InventarioSalida item) => item.StockActual <= 0 ? "bg-danger" : item.StockActual <= item.StockMinimo ? "bg-warning text-dark" : "bg-success";
+    private void CambiarBusqueda(ChangeEventArgs e) { busqueda = e.Value?.ToString() ?? string.Empty; paginaActual = 0; }
+    private void PaginaAnterior() { if (paginaActual > 0) paginaActual--; }
+    private void PaginaSiguiente() { if (paginaActual < TotalPaginas - 1) paginaActual++; }
+    private void LimpiarMensajes() { mensajeError = null; mensajeExito = null; }
 }
