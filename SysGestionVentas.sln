@@ -3,8 +3,6 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
 VisualStudioVersion = 18.5.11626.173
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SysGestionVentas.Web", "SysGestionVentas.Web\SysGestionVentas.Web.csproj", "{9442DF2D-E78E-44EA-8C25-0242B817F326}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SysGestionVentas.EN", "SysGestionVentas.EN\SysGestionVentas.EN.csproj", "{C85C201F-C54E-4DB2-AE76-3258DFF2C6C7}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SysGestionVentas.DAL", "SysGestionVentas.DAL\SysGestionVentas.DAL.csproj", "{15D10E12-29B9-4ABA-859E-F8BC8B59BF25}"
@@ -23,10 +21,6 @@ Global
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{9442DF2D-E78E-44EA-8C25-0242B817F326}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{9442DF2D-E78E-44EA-8C25-0242B817F326}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{9442DF2D-E78E-44EA-8C25-0242B817F326}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{9442DF2D-E78E-44EA-8C25-0242B817F326}.Release|Any CPU.Build.0 = Release|Any CPU
 		{C85C201F-C54E-4DB2-AE76-3258DFF2C6C7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{C85C201F-C54E-4DB2-AE76-3258DFF2C6C7}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{C85C201F-C54E-4DB2-AE76-3258DFF2C6C7}.Release|Any CPU.ActiveCfg = Release|Any CPU
