@@ -1,0 +1,438 @@
+﻿@page "/compras"
+@using Microsoft.AspNetCore.Authorization
+@using SysGestionVentas.ApiClient.DTOs.Administracion
+@using SysGestionVentas.ApiClient.DTOs.Producto
+@attribute [Authorize(Roles = "Administrador")]
+
+@inject IAdministracionApiService Api
+@inject IProductoApiService ProductosApi
+
+<PageTitle>Compras</PageTitle>
+
+<div class="container mt-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Compras</h2>
+
+        <button class="btn btn-primary" @onclick="Nuevo">
+            Registrar compra
+        </button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(error))
+    {
+        <div class="alert alert-danger">@error</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(mensaje))
+    {
+        <div class="alert alert-success">@mensaje</div>
+    }
+
+    @if (editando)
+    {
+        <div class="card mb-4">
+            <div class="card-body">
+
+                <EditForm Model="formulario" OnValidSubmit="Guardar">
+                    <DataAnnotationsValidator />
+
+                    <div class="row g-3">
+
+                        <div class="col-md-4">
+                            <label class="form-label">Tipo de documento</label>
+
+                            <InputSelect class="form-select"
+                                         @bind-Value="formulario.IdTipoDocumento">
+                                <option value="0">Seleccione</option>
+
+                                @foreach (var tipo in tipos.Where(
+                                    x => x.IdTipoMovimientoPredeterminado == 1))
+                                {
+                                    <option value="@tipo.IdTipoDocumento">
+                                        @tipo.Nombre
+                                    </option>
+                                }
+                            </InputSelect>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Número de documento</label>
+
+                            <InputText class="form-control"
+                                       @bind-Value="formulario.NumeroDocumento" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Proveedor (ID persona)</label>
+
+                            <InputNumber class="form-control"
+                                         @bind-Value="formulario.IdPersona" />
+                        </div>
+
+                    </div>
+
+                    <hr />
+
+                    <h5>Agregar producto</h5>
+
+                    <div class="row g-3">
+
+                        <div class="col-md-5">
+                            <label class="form-label">Producto</label>
+
+                            <InputSelect class="form-select"
+                                         @bind-Value="detalle.IdProducto">
+                                <option value="0">Seleccione un producto</option>
+
+                                @foreach (var producto in productos)
+                                {
+                                    <option value="@producto.IdProducto">
+                                        @producto.Nombre
+                                    </option>
+                                }
+                            </InputSelect>
+                        </div>
+
+                        <div class="col-md-2">
+                            <label class="form-label">Cantidad</label>
+
+                            <InputNumber class="form-control"
+                                         @bind-Value="detalle.Cantidad" />
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label">Precio unitario</label>
+
+                            <InputNumber class="form-control"
+                                         @bind-Value="detalle.PrecioUnitario" />
+                        </div>
+
+                        <div class="col-md-2">
+                            <label class="form-label">IVA %</label>
+
+                            <InputNumber class="form-control"
+                                         @bind-Value="detalle.PorcentajeImpuesto" />
+                        </div>
+
+                    </div>
+
+                    <button type="button"
+                            class="btn btn-outline-primary mt-3"
+                            @onclick="AgregarDetalle">
+                        Agregar producto
+                    </button>
+
+                    <hr />
+
+                    <h5>Detalle de la compra</h5>
+
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Producto</th>
+                                    <th>Cantidad</th>
+                                    <th>Precio unitario</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                @foreach (var d in formulario.Detalles)
+                                {
+                                    var producto = productos.FirstOrDefault(
+                                        x => x.IdProducto == d.IdProducto);
+
+                                    <tr>
+                                        <td>@(producto?.Nombre ?? $"Producto {d.IdProducto}")</td>
+                                        <td>@d.Cantidad</td>
+                                        <td>@d.PrecioUnitario.ToString("C2")</td>
+                                        <td>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-danger"
+                                                    @onclick="() => QuitarDetalle(d)">
+                                                Quitar
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <button class="btn btn-success mt-2"
+                            type="submit"
+                            disabled="@(formulario.Detalles.Count == 0)">
+                        Guardar compra
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-secondary mt-2 ms-2"
+                            @onclick="Cancelar">
+                        Cancelar
+                    </button>
+
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    <div class="card">
+        <div class="card-header">
+            Documentos de compra
+        </div>
+
+        <div class="card-body table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Número</th>
+                        <th>Fecha</th>
+                        <th>Persona</th>
+                        <th>Total</th>
+                        <th>Estado</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @foreach (var documento in documentos)
+                    {
+                        <tr>
+                            <td>@documento.IdDocumento</td>
+                            <td>@documento.NumeroDocumento</td>
+                            <td>@documento.FechaEmision.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@documento.IdPersona</td>
+                            <td>@documento.MontoTotal.ToString("C2")</td>
+                            <td>@(documento.IdEstado == 1 ? "Activo" : "Anulado")</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-info"
+                                        @onclick="() => Ver(documento)">
+                                    Detalle
+                                </button>
+
+                                @if (documento.IdEstado == 1)
+                                {
+                                    <button class="btn btn-sm btn-danger"
+                                            @onclick="() => Anular(documento.IdDocumento)">
+                                        Anular
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @if (seleccionado != null)
+    {
+        <div class="card mt-4">
+            <div class="card-header">
+                Detalle de @seleccionado.NumeroDocumento
+            </div>
+
+            <div class="card-body table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Producto ID</th>
+                            <th>Cantidad</th>
+                            <th>Precio</th>
+                            <th>Descuento</th>
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var item in seleccionado.Detalles)
+                        {
+                            <tr>
+                                <td>@item.IdProducto</td>
+                                <td>@item.Cantidad</td>
+                                <td>@item.PrecioUnitario.ToString("C2")</td>
+                                <td>@item.MontoDescuento.ToString("C2")</td>
+                                <td>@item.MontoTotal.ToString("C2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+</div>
+
+@code {
+    private List<TipoDocumentoDto> tipos = [];
+    private List<DocumentoDto> documentos = [];
+    private List<ProductoSalida> productos = [];
+
+    private DocumentoGuardarDto formulario = new();
+    private DocumentoDetalleGuardarDto detalle = NuevoDetalle();
+
+    private DocumentoDto? seleccionado;
+
+    private bool editando;
+    private string? error;
+    private string? mensaje;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            tipos = await Api.TiposDocumento();
+
+            documentos = (await Api.Documentos(0, 100)).Content;
+
+            productos = await ProductosApi.ObtenerTodosAsync();
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private static DocumentoDetalleGuardarDto NuevoDetalle()
+    {
+        return new DocumentoDetalleGuardarDto
+        {
+            Cantidad = 1,
+            PorcentajeImpuesto = 13
+        };
+    }
+
+    private void Nuevo()
+    {
+        formulario = new DocumentoGuardarDto();
+        detalle = NuevoDetalle();
+
+        seleccionado = null;
+        editando = true;
+
+        error = null;
+        mensaje = null;
+    }
+
+    private void Cancelar()
+    {
+        editando = false;
+    }
+
+    private void AgregarDetalle()
+    {
+        error = null;
+
+        if (detalle.IdProducto <= 0)
+        {
+            error = "Selecciona un producto.";
+            return;
+        }
+
+        if (detalle.Cantidad <= 0)
+        {
+            error = "La cantidad debe ser mayor que cero.";
+            return;
+        }
+
+        if (detalle.PrecioUnitario < 0)
+        {
+            error = "El precio no puede ser negativo.";
+            return;
+        }
+
+        if (formulario.Detalles.Any(
+            x => x.IdProducto == detalle.IdProducto))
+        {
+            error = "El producto ya está agregado a la compra.";
+            return;
+        }
+
+        formulario.Detalles.Add(new DocumentoDetalleGuardarDto
+        {
+            IdProducto = detalle.IdProducto,
+            Cantidad = detalle.Cantidad,
+            PrecioUnitario = detalle.PrecioUnitario,
+            PorcentajeImpuesto = detalle.PorcentajeImpuesto,
+            Notas = detalle.Notas
+        });
+
+        detalle = NuevoDetalle();
+    }
+
+    private void QuitarDetalle(DocumentoDetalleGuardarDto item)
+    {
+        formulario.Detalles.Remove(item);
+    }
+
+    private async Task Guardar()
+    {
+        try
+        {
+            error = null;
+            mensaje = null;
+
+            if (formulario.IdTipoDocumento <= 0)
+            {
+                error = "Selecciona el tipo de documento.";
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(formulario.NumeroDocumento))
+            {
+                error = "El número de documento es obligatorio.";
+                return;
+            }
+
+            if (formulario.IdPersona <= 0)
+            {
+                error = "Indica el proveedor.";
+                return;
+            }
+
+            if (formulario.Detalles.Count == 0)
+            {
+                error = "Agrega al menos un producto.";
+                return;
+            }
+
+            await Api.CrearDocumento(formulario);
+
+            mensaje = "Compra registrada correctamente.";
+            editando = false;
+
+            documentos = (await Api.Documentos(0, 100)).Content;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private async Task Anular(int id)
+    {
+        try
+        {
+            error = null;
+
+            await Api.AnularDocumento(id);
+
+            documentos = (await Api.Documentos(0, 100)).Content;
+
+            if (seleccionado?.IdDocumento == id)
+                seleccionado = null;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private void Ver(DocumentoDto documento)
+    {
+        seleccionado = documento;
+    }
+}
