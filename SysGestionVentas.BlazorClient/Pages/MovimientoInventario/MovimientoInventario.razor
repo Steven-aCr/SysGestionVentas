@@ -1,443 +1,260 @@
 ﻿@page "/movimientoinventario"
-
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components
 @using SysGestionVentas.ApiClient.DTOs.MovimientoInventario
+@using SysGestionVentas.ApiClient.DTOs.Inventario
+@using SysGestionVentas.ApiClient.DTOs.Producto
 @using SysGestionVentas.ApiClient.Services.Interfaces
-
 @attribute [Authorize(Roles = "Administrador")]
-
 @inject IMovimientoInventarioApiService MovimientoService
+@inject IInventarioApiService InventarioService
+@inject IProductoApiService ProductoService
 
-<PageTitle>Movimientos de Inventario</PageTitle>
+<PageTitle>Movimientos de inventario</PageTitle>
 
 <div class="container mt-4">
-
-    <div class="d-flex justify-content-between align-items-center mb-4">
-
-        <h2>Movimientos de Inventario</h2>
-
-        <button class="btn btn-outline-secondary"
-                @onclick="CargarMovimientos"
-                disabled="@cargando">
-            Actualizar
-        </button>
-
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div><h2 class="mb-1">Movimientos de inventario</h2><p class="text-muted mb-0">Historial de entradas, salidas, ajustes y devoluciones.</p></div>
+        <button class="btn btn-outline-secondary" @onclick="CargarDatos" disabled="@cargando">Actualizar</button>
     </div>
 
-    <div class="row">
+    @if (!string.IsNullOrWhiteSpace(mensajeError)) { <div class="alert alert-danger">@mensajeError</div> }
+    @if (!string.IsNullOrWhiteSpace(mensajeExito)) { <div class="alert alert-success">@mensajeExito</div> }
 
-        <div class="col-lg-4 mb-4">
-
+    <div class="row g-4">
+        <div class="col-lg-4">
             <div class="card shadow-sm">
-
-                <div class="card-header bg-dark text-white">
-
-                    <h5 class="mb-0">
-                        Registrar Movimiento
-                    </h5>
-
-                </div>
-
+                <div class="card-header bg-primary text-white"><h5 class="mb-0">Registrar movimiento</h5></div>
                 <div class="card-body">
-
-                    <EditForm Model="@nuevoMovimiento"
-                              OnValidSubmit="@GuardarMovimiento">
-
+                    <EditForm Model="@nuevoMovimiento" OnValidSubmit="GuardarMovimiento">
                         <DataAnnotationsValidator />
                         <ValidationSummary />
-
                         <div class="mb-3">
-
-                            <label class="form-label">
-                                ID Inventario
-                            </label>
-
-                            <InputNumber class="form-control"
-                                         @bind-Value="nuevoMovimiento.IdInventario" />
-
-                            <ValidationMessage
-                                For="@(() => nuevoMovimiento.IdInventario)" />
-
-                        </div>
-
-                        <div class="mb-3">
-
-                            <label class="form-label">
-                                Tipo de movimiento
-                            </label>
-
-                            <InputSelect class="form-select"
-                                         @bind-Value="nuevoMovimiento.IdTipoMovimiento">
-
-                                <option value="0">
-                                    Seleccione...
-                                </option>
-
-                                <option value="1">
-                                    Entrada
-                                </option>
-
-                                <option value="2">
-                                    Salida
-                                </option>
-
-                                <option value="3">
-                                    Ajuste
-                                </option>
-
-                                <option value="4">
-                                    Devolución
-                                </option>
-
-                                <option value="5">
-                                    Transferencia
-                                </option>
-
+                            <label class="form-label">Inventario / Producto</label>
+                            <InputSelect class="form-select" @bind-Value="nuevoMovimiento.IdInventario">
+                                <option value="0">Seleccione inventario</option>
+                                @foreach (var item in inventariosActivos)
+                                {
+                                    <option value="@item.IdInventario">@NombreProducto(item.IdProducto) — Inv. #@item.IdInventario</option>
+                                }
                             </InputSelect>
-
-                            <ValidationMessage
-                                For="@(() => nuevoMovimiento.IdTipoMovimiento)" />
-
+                            <ValidationMessage For="@(() => nuevoMovimiento.IdInventario)" />
                         </div>
-
                         <div class="mb-3">
-
-                            <label class="form-label">
-                                Cantidad
-                            </label>
-
-                            <InputNumber class="form-control"
-                                         @bind-Value="nuevoMovimiento.Cantidad" />
-
-                            <ValidationMessage
-                                For="@(() => nuevoMovimiento.Cantidad)" />
-
+                            <label class="form-label">Tipo de movimiento</label>
+                            <InputSelect class="form-select" @bind-Value="nuevoMovimiento.IdTipoMovimiento">
+                                <option value="0">Seleccione tipo</option>
+                                <option value="1">Entrada</option>
+                                <option value="2">Salida</option>
+                                <option value="3">Ajuste</option>
+                                <option value="4">Devolución</option>
+                            </InputSelect>
+                            <ValidationMessage For="@(() => nuevoMovimiento.IdTipoMovimiento)" />
+                            <small class="text-muted">Transferencia no está disponible en la API y no se ofrece como opción.</small>
                         </div>
-
                         <div class="mb-3">
-
-                            <label class="form-label">
-                                Costo unitario
-                            </label>
-
-                            <InputNumber class="form-control"
-                                         @bind-Value="nuevoMovimiento.CostoUnitario" />
-
-                            <ValidationMessage
-                                For="@(() => nuevoMovimiento.CostoUnitario)" />
-
+                            <label class="form-label">Cantidad</label>
+                            <InputNumber class="form-control" @bind-Value="nuevoMovimiento.Cantidad" />
+                            <ValidationMessage For="@(() => nuevoMovimiento.Cantidad)" />
+                            @if (nuevoMovimiento.IdTipoMovimiento == 3)
+                            {
+                                <small class="text-muted">En un ajuste, la cantidad representa el stock final deseado.</small>
+                            }
                         </div>
-
                         <div class="mb-3">
-
-                            <label class="form-label">
-                                Notas
-                            </label>
-
-                            <InputTextArea class="form-control"
-                                           rows="3"
-                                           @bind-Value="nuevoMovimiento.Notas" />
-
+                            <label class="form-label">Costo unitario</label>
+                            <InputNumber class="form-control" @bind-Value="nuevoMovimiento.CostoUnitario" />
+                            <ValidationMessage For="@(() => nuevoMovimiento.CostoUnitario)" />
+                            <small class="text-muted">En las salidas y ajustes que consumen PEPS, la API calcula el costo según las capas consumidas.</small>
                         </div>
-
-                        <button type="submit"
-                                class="btn btn-primary w-100"
-                                disabled="@procesando">
-
-                            @(procesando
-                                ? "Procesando..."
-                                : "Registrar Movimiento")
-
+                        <div class="mb-3">
+                            <label class="form-label">Notas</label>
+                            <InputTextArea class="form-control" rows="3" @bind-Value="nuevoMovimiento.Notas" />
+                        </div>
+                        <button class="btn btn-primary w-100" type="submit" disabled="@(procesando || inventariosActivos.Count == 0)">
+                            @(procesando ? "Procesando..." : "Registrar movimiento")
                         </button>
-
+                        @if (inventariosActivos.Count == 0)
+                        {
+                            <p class="text-muted small mt-3 mb-0">No hay inventarios disponibles para registrar movimientos.</p>
+                        }
                     </EditForm>
-
-                    @if (!string.IsNullOrWhiteSpace(mensajeError))
-                    {
-                        <div class="alert alert-danger mt-3 mb-0">
-                            @mensajeError
-                        </div>
-                    }
-
-                    @if (!string.IsNullOrWhiteSpace(mensajeExito))
-                    {
-                        <div class="alert alert-success mt-3 mb-0">
-                            @mensajeExito
-                        </div>
-                    }
-
                 </div>
-
             </div>
-
+            <div class="alert alert-warning mt-3 small">
+                Los movimientos son registros históricos inmutables. No pueden modificarse ni eliminarse una vez registrados.
+            </div>
         </div>
 
         <div class="col-lg-8">
-
             <div class="card shadow-sm">
-
                 <div class="card-header bg-white">
-
-                    <h5 class="mb-0">
-                        Historial de Movimientos
-                    </h5>
-
+                    <h5 class="mb-3">Historial (@MovimientosFiltrados.Count())</h5>
+                    <div class="row g-2">
+                        <div class="col-md-5">
+                            <label class="form-label small">Inventario</label>
+                            <select class="form-select" value="@filtroInventario" @onchange="CambiarFiltroInventario">
+                                <option value="0">Todos los inventarios</option>
+                                @foreach (var item in inventarios)
+                                {
+                                    <option value="@item.IdInventario">Inv. #@item.IdInventario — @NombreProducto(item.IdProducto)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small">Tipo de movimiento</label>
+                            <select class="form-select" value="@filtroTipo" @onchange="CambiarFiltroTipo">
+                                <option value="0">Todos los tipos</option>
+                                <option value="1">Entrada</option>
+                                <option value="2">Salida</option>
+                                <option value="3">Ajuste</option>
+                                <option value="4">Devolución</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small">Buscar</label>
+                            <input class="form-control" value="@busqueda" @oninput="CambiarBusqueda" placeholder="ID / producto" />
+                        </div>
+                    </div>
                 </div>
-
                 <div class="card-body p-0">
-
                     @if (cargando)
                     {
-                        <div class="text-center p-5">
-
-                            <div class="spinner-border text-primary"
-                                 role="status">
-                            </div>
-
-                            <p class="mt-2 mb-0 text-muted">
-                                Cargando movimientos...
-                            </p>
-
-                        </div>
+                        <div class="text-center p-5"><div class="spinner-border text-primary"></div><p class="text-muted mt-2">Cargando movimientos...</p></div>
                     }
-                    else if (movimientos.Count == 0)
+                    else if (!MovimientosFiltrados.Any())
                     {
-                        <div class="p-4 text-center text-muted">
-                            No hay movimientos registrados.
-                        </div>
+                        <div class="p-4 text-center text-muted">No hay movimientos que coincidan con los filtros.</div>
                     }
                     else
                     {
                         <div class="table-responsive">
-
-                            <table class="table table-striped align-middle mb-0">
-
-                                <thead class="table-light">
-
-                                    <tr>
-                                        <th>ID</th>
-                                        <th>Fecha</th>
-                                        <th>Inventario</th>
-                                        <th>Tipo</th>
-                                        <th>Cantidad</th>
-                                        <th>Costo</th>
-                                        <th>Usuario</th>
-                                        <th>Notas</th>
-                                    </tr>
-
-                                </thead>
-
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light"><tr><th>ID</th><th>Producto / Inventario</th><th>Tipo</th><th>Cantidad</th><th>Costo unit.</th><th>Total</th><th>Fecha</th><th></th></tr></thead>
                                 <tbody>
-
-                                    @foreach (var mov in movimientos)
+                                    @foreach (var mov in MovimientosPagina)
                                     {
                                         <tr>
-
-                                            <td>
-                                                @mov.IdMovimientoInventario
-                                            </td>
-
-                                            <td>
-                                                @mov.FechaCreacion.ToString("dd/MM/yyyy HH:mm")
-                                            </td>
-
-                                            <td>
-                                                @mov.IdInventario
-                                            </td>
-
-                                            <td>
-
-                                                <span class="badge @ClaseTipo(mov.IdTipoMovimiento)">
-                                                    @NombreTipo(mov.IdTipoMovimiento)
-                                                </span>
-
-                                            </td>
-
-                                            <td>
-                                                @mov.Cantidad
-                                            </td>
-
-                                            <td>
-                                                $@mov.CostoUnitario.ToString("F2")
-                                            </td>
-
-                                            <td>
-                                                @mov.CreadoPorUsuario
-                                            </td>
-
-                                            <td>
-                                                @(string.IsNullOrWhiteSpace(mov.Notas)
-                                                    ? "-"
-                                                    : mov.Notas)
-                                            </td>
-
+                                            <td>#@mov.IdMovimientoInventario</td>
+                                            <td><strong>@NombreProductoInventario(mov.IdInventario)</strong><div><small class="text-muted">Inv. #@mov.IdInventario</small></div></td>
+                                            <td><span class="badge @ClaseTipo(mov.IdTipoMovimiento)">@NombreTipo(mov.IdTipoMovimiento)</span></td>
+                                            <td>@mov.Cantidad</td>
+                                            <td>$@mov.CostoUnitario.ToString("F2")</td>
+                                            <td>$@((mov.Cantidad * mov.CostoUnitario).ToString("F2"))</td>
+                                            <td>@mov.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</td>
+                                            <td><a class="btn btn-sm btn-outline-info" href="@($"/movimientoinventario/{mov.IdMovimientoInventario}")">Detalle</a></td>
                                         </tr>
                                     }
-
                                 </tbody>
-
                             </table>
-
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center p-3">
+                            <small class="text-muted">Página @(paginaActual + 1) de @TotalPaginas</small>
+                            <div class="btn-group">
+                                <button class="btn btn-sm btn-outline-secondary" @onclick="PaginaAnterior" disabled="@(paginaActual == 0)">Anterior</button>
+                                <button class="btn btn-sm btn-outline-secondary" @onclick="PaginaSiguiente" disabled="@(paginaActual >= TotalPaginas - 1)">Siguiente</button>
+                            </div>
                         </div>
                     }
-
                 </div>
-
             </div>
-
         </div>
-
     </div>
-
 </div>
 
 @code {
-
     [SupplyParameterFromQuery(Name = "inventario")]
     public int? IdInventarioFiltro { get; set; }
 
-
-    private List<MovimientoInventarioSalida> movimientos =
-        new();
-
-    private MovimientoInventarioGuardar nuevoMovimiento =
-        new();
-
-
+    private List<MovimientoInventarioSalida> movimientos = new();
+    private List<InventarioSalida> inventarios = new();
+    private List<ProductoSalida> productos = new();
+    private List<InventarioSalida> inventariosActivos = new();
+    private MovimientoInventarioGuardar nuevoMovimiento = new();
     private bool cargando;
-
     private bool procesando;
-
+    private int filtroInventario;
+    private int filtroTipo;
+    private int paginaActual;
+    private const int TamanoPagina = 10;
+    private string busqueda = string.Empty;
     private string? mensajeError;
-
     private string? mensajeExito;
 
+    private IEnumerable<MovimientoInventarioSalida> MovimientosFiltrados =>
+        movimientos.Where(m =>
+            (filtroInventario == 0 || m.IdInventario == filtroInventario) &&
+            (filtroTipo == 0 || m.IdTipoMovimiento == filtroTipo) &&
+            (string.IsNullOrWhiteSpace(busqueda) ||
+             m.IdMovimientoInventario.ToString().Contains(busqueda, StringComparison.OrdinalIgnoreCase) ||
+             NombreProductoInventario(m.IdInventario).Contains(busqueda, StringComparison.OrdinalIgnoreCase)));
+
+    private int TotalPaginas => Math.Max(1, (int)Math.Ceiling(MovimientosFiltrados.Count() / (double)TamanoPagina));
+    private IEnumerable<MovimientoInventarioSalida> MovimientosPagina =>
+        MovimientosFiltrados.Skip(paginaActual * TamanoPagina).Take(TamanoPagina);
 
     protected override async Task OnParametersSetAsync()
     {
         if (IdInventarioFiltro is > 0)
         {
-            nuevoMovimiento.IdInventario =
-                IdInventarioFiltro.Value;
+            filtroInventario = IdInventarioFiltro.Value;
+            nuevoMovimiento.IdInventario = IdInventarioFiltro.Value;
         }
-
-        await CargarMovimientos();
+        await CargarDatos();
     }
 
-
-    private async Task CargarMovimientos()
+    private async Task CargarDatos()
     {
         cargando = true;
-
         mensajeError = null;
-
         try
         {
-            if (IdInventarioFiltro is > 0)
-            {
-                movimientos =
-                    await MovimientoService
-                        .ObtenerPorInventarioAsync(
-                            IdInventarioFiltro.Value);
-            }
-            else
-            {
-                movimientos =
-                    await MovimientoService
-                        .ObtenerTodosAsync();
-            }
+            // Se carga el historial completo para que ambos filtros (inventario y tipo)
+            // puedan cambiarse sin necesitar un endpoint de filtrado adicional.
+            var movimientosTask = MovimientoService.ObtenerTodosAsync();
+            var inventariosTask = InventarioService.ObtenerTodosAsync();
+            var productosTask = ProductoService.ObtenerTodosAsync();
+            await Task.WhenAll(movimientosTask, inventariosTask, productosTask);
+            movimientos = await movimientosTask;
+            inventarios = await inventariosTask;
+            productos = await productosTask;
+            inventariosActivos = inventarios.Where(x => x.IdEstado == 7).ToList();
+            paginaActual = Math.Min(paginaActual, TotalPaginas - 1);
         }
-        catch (Exception ex)
-        {
-            movimientos =
-                new List<MovimientoInventarioSalida>();
-
-            mensajeError =
-                $"No fue posible cargar los movimientos: {ex.Message}";
-        }
-        finally
-        {
-            cargando = false;
-        }
+        catch (Exception ex) { mensajeError = $"No fue posible cargar los datos: {ex.Message}"; }
+        finally { cargando = false; }
     }
-
 
     private async Task GuardarMovimiento()
     {
         procesando = true;
-
         mensajeError = null;
-
         mensajeExito = null;
-
         try
         {
-            var guardado =
-                await MovimientoService.GuardarAsync(
-                    nuevoMovimiento);
-
-            if (guardado is null)
-            {
-                mensajeError =
-                    "No fue posible registrar el movimiento.";
-
-                return;
-            }
-
-            var idInventario =
-                nuevoMovimiento.IdInventario;
-
-            nuevoMovimiento =
-                new MovimientoInventarioGuardar
-                {
-                    IdInventario =
-                        idInventario
-                };
-
-            mensajeExito =
-                "Movimiento registrado correctamente.";
-
-            await CargarMovimientos();
+            var guardado = await MovimientoService.GuardarAsync(nuevoMovimiento);
+            if (guardado is null) { mensajeError = "La API no devolvió el movimiento registrado."; return; }
+            var idInventario = nuevoMovimiento.IdInventario;
+            nuevoMovimiento = new() { IdInventario = idInventario, IdTipoMovimiento = 0, Cantidad = 0 };
+            mensajeExito = "Movimiento registrado correctamente.";
+            filtroInventario = idInventario;
+            await CargarDatos();
         }
-        catch (Exception ex)
-        {
-            mensajeError =
-                $"No fue posible registrar el movimiento: {ex.Message}";
-        }
-        finally
-        {
-            procesando = false;
-        }
+        catch (Exception ex) { mensajeError = $"No fue posible registrar el movimiento: {ex.Message}"; }
+        finally { procesando = false; }
     }
 
-
-    private static string NombreTipo(
-        int idTipoMovimiento)
+    private string NombreProducto(int idProducto) => productos.FirstOrDefault(x => x.IdProducto == idProducto)?.Nombre ?? $"Producto #{idProducto}";
+    private string NombreProductoInventario(int idInventario)
     {
-        return idTipoMovimiento switch
-        {
-            1 => "Entrada",
-            2 => "Salida",
-            3 => "Ajuste",
-            4 => "Devolución",
-            5 => "Transferencia",
-            _ => $"Tipo {idTipoMovimiento}"
-        };
+        var item = inventarios.FirstOrDefault(x => x.IdInventario == idInventario);
+        return item is null ? $"Inventario #{idInventario}" : NombreProducto(item.IdProducto);
     }
-
-
-    private static string ClaseTipo(
-        int idTipoMovimiento)
-    {
-        return idTipoMovimiento switch
-        {
-            1 => "bg-success",
-            2 => "bg-danger",
-            3 => "bg-warning text-dark",
-            4 => "bg-info text-dark",
-            5 => "bg-secondary",
-            _ => "bg-dark"
-        };
-    }
+    private static string NombreTipo(int id) => id switch { 1 => "Entrada", 2 => "Salida", 3 => "Ajuste", 4 => "Devolución", _ => $"Tipo {id}" };
+    private static string ClaseTipo(int id) => id switch { 1 => "bg-success", 2 => "bg-danger", 3 => "bg-warning text-dark", 4 => "bg-info text-dark", _ => "bg-secondary" };
+    private void CambiarFiltroInventario(ChangeEventArgs e) { int.TryParse(e.Value?.ToString(), out filtroInventario); paginaActual = 0; }
+    private void CambiarFiltroTipo(ChangeEventArgs e) { int.TryParse(e.Value?.ToString(), out filtroTipo); paginaActual = 0; }
+    private void CambiarBusqueda(ChangeEventArgs e) { busqueda = e.Value?.ToString() ?? string.Empty; paginaActual = 0; }
+    private void PaginaAnterior() { if (paginaActual > 0) paginaActual--; }
+    private void PaginaSiguiente() { if (paginaActual < TotalPaginas - 1) paginaActual++; }
 }

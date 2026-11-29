@@ -1,0 +1,93 @@
+﻿@page "/movimientoinventario/{Id:int}"
+@using Microsoft.AspNetCore.Authorization
+@using SysGestionVentas.ApiClient.DTOs.MovimientoInventario
+@using SysGestionVentas.ApiClient.DTOs.Inventario
+@using SysGestionVentas.ApiClient.DTOs.Producto
+@using SysGestionVentas.ApiClient.Services.Interfaces
+@attribute [Authorize(Roles = "Administrador")]
+@inject IMovimientoInventarioApiService MovimientoService
+@inject IInventarioApiService InventarioService
+@inject IProductoApiService ProductoService
+
+<PageTitle>Detalle de movimiento</PageTitle>
+
+<div class="container mt-4">
+    <a href="/movimientoinventario" class="btn btn-outline-secondary mb-3">← Volver al historial</a>
+    @if (cargando)
+    {
+        <div class="text-center p-5"><div class="spinner-border text-primary"></div><p class="mt-2">Cargando movimiento...</p></div>
+    }
+    else if (!string.IsNullOrWhiteSpace(error))
+    {
+        <div class="alert alert-warning">@error</div>
+    }
+    else if (movimiento is not null)
+    {
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="card shadow-sm">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <strong>Movimiento #@movimiento.IdMovimientoInventario</strong>
+                        <span class="badge @ClaseTipo(movimiento.IdTipoMovimiento)">@NombreTipo(movimiento.IdTipoMovimiento)</span>
+                    </div>
+                    <div class="card-body">
+                        <dl class="row mb-0">
+                            <dt class="col-sm-4">Producto</dt><dd class="col-sm-8">@nombreProducto</dd>
+                            <dt class="col-sm-4">Inventario</dt><dd class="col-sm-8"><a href="@($"/inventario/{movimiento.IdInventario}")">#@movimiento.IdInventario</a></dd>
+                            <dt class="col-sm-4">Tipo de movimiento</dt><dd class="col-sm-8">@NombreTipo(movimiento.IdTipoMovimiento)</dd>
+                            <dt class="col-sm-4">Cantidad registrada</dt><dd class="col-sm-8">@movimiento.Cantidad</dd>
+                            <dt class="col-sm-4">Costo unitario</dt><dd class="col-sm-8">$@movimiento.CostoUnitario.ToString("F2")</dd>
+                            <dt class="col-sm-4">Total registrado</dt><dd class="col-sm-8 fw-bold">$@((movimiento.Cantidad * movimiento.CostoUnitario).ToString("F2"))</dd>
+                            <dt class="col-sm-4">Notas</dt><dd class="col-sm-8">@(string.IsNullOrWhiteSpace(movimiento.Notas) ? "—" : movimiento.Notas)</dd>
+                            <dt class="col-sm-4">Registrado por (ID usuario)</dt><dd class="col-sm-8">@movimiento.CreadoPorUsuario</dd>
+                            <dt class="col-sm-4">Fecha de registro</dt><dd class="col-sm-8">@movimiento.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</dd>
+                            @if (movimiento.IdDetalleDocumento.HasValue)
+                            {
+                                <dt class="col-sm-4">Detalle de documento</dt><dd class="col-sm-8">@movimiento.IdDetalleDocumento</dd>
+                            }
+                        </dl>
+                    </div>
+                </div>
+                <div class="alert alert-warning mt-3">
+                    Este movimiento forma parte del historial de inventario. La API no permite modificarlo ni eliminarlo.
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private MovimientoInventarioSalida? movimiento;
+    private string nombreProducto = "—";
+    private bool cargando = true;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        cargando = true;
+        error = null;
+        try
+        {
+            movimiento = await MovimientoService.ObtenerPorIdAsync(Id);
+            if (movimiento is null) { error = "Movimiento no encontrado."; return; }
+
+            var inventarios = await InventarioService.ObtenerTodosAsync();
+            var inventario = inventarios.FirstOrDefault(x => x.IdInventario == movimiento.IdInventario);
+            if (inventario is not null)
+            {
+                var producto = await ProductoService.ObtenerPorIdAsync(inventario.IdProducto);
+                nombreProducto = producto?.Nombre ?? $"Producto #{inventario.IdProducto}";
+            }
+            else
+            {
+                nombreProducto = $"Inventario #{movimiento.IdInventario}";
+            }
+        }
+        catch (Exception ex) { error = $"No fue posible consultar el movimiento: {ex.Message}"; }
+        finally { cargando = false; }
+    }
+
+    private static string NombreTipo(int id) => id switch { 1 => "Entrada", 2 => "Salida", 3 => "Ajuste", 4 => "Devolución", _ => $"Tipo {id}" };
+    private static string ClaseTipo(int id) => id switch { 1 => "bg-success", 2 => "bg-danger", 3 => "bg-warning text-dark", 4 => "bg-info text-dark", _ => "bg-secondary" };
+}
