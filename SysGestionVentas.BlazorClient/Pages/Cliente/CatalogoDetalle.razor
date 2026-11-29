@@ -1,0 +1,59 @@
+﻿@page "/catalogo/producto/{Id:int}"
+
+@using SysGestionVentas.ApiClient.DTOs.Producto
+@using SysGestionVentas.ApiClient.Services.Interfaces
+
+@inject IProductoApiService ProductoService
+@inject NavigationManager Navigation
+
+<PageTitle>Detalle del producto</PageTitle>
+
+<div class="container mt-4">
+    <a href="/catalogo" class="btn btn-outline-secondary mb-3">Volver al catálogo</a>
+
+    @if (cargando)
+    {
+        <p>Cargando producto...</p>
+    }
+    else if (!string.IsNullOrWhiteSpace(error))
+    {
+        <div class="alert alert-warning">@error</div>
+    }
+    else if (producto is not null)
+    {
+        <div class="card">
+            <div class="card-body">
+                @if (!string.IsNullOrWhiteSpace(producto.ImagenUrl))
+                {
+                    <img src="@producto.ImagenUrl" alt="@producto.Nombre" class="img-fluid mb-3" style="max-height:280px;object-fit:contain" />
+                }
+                <h1>@producto.Nombre</h1>
+                <p>@producto.Descripcion</p>
+                <p><strong>Código:</strong> @producto.CodigoBarras</p>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private ProductoSalida? producto;
+    private bool cargando = true;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        cargando = true;
+        error = null;
+        try
+        {
+            producto = await ProductoService.ObtenerPorIdAsync(Id);
+            if (producto is null) error = "El producto solicitado no existe.";
+        }
+        catch (Exception)
+        {
+            error = "No fue posible consultar el producto.";
+        }
+        finally { cargando = false; }
+    }
+}
