@@ -1,4 +1,5 @@
-﻿@page "/home"
+﻿@page "/"
+@page "/home"
 
 <PageTitle>Inicio - SysGestionVentas</PageTitle>
 
@@ -8,7 +9,8 @@
         Sistema de gestión de ventas e inventario conectado a la API REST de Spring Boot.
     </p>
 
-    <div class="mt-4">
-        <a href="login" class="btn btn-primary btn-lg px-4">Iniciar sesión</a>
+    <div class="mt-4 d-flex justify-content-center gap-2 flex-wrap">
+        <a href="/catalogo" class="btn btn-outline-primary btn-lg px-4">Ver catálogo</a>
+        <a href="/login" class="btn btn-primary btn-lg px-4">Iniciar sesión</a>
     </div>
 </div>

@@ -1,31 +1,47 @@
-﻿@using Microsoft.AspNetCore.Components.Authorization
+﻿
+@using Microsoft.AspNetCore.Components.Authorization
 
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
-        <a class="navbar-brand" href="">SysGestionVentas</a>
-
-        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
+        <a class="navbar-brand" href="/">SysGestionVentas</a>
+        <button title="Mostrar u ocultar navegación"
+                class="navbar-toggler"
+                @onclick="ToggleNavMenu">
             <span class="navbar-toggler-icon"></span>
         </button>
     </div>
 </div>
 
-<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
-    <nav class="flex-column">
+<div class="nav-scrollable @(collapseNavMenu ? "nav-collapsed" : "")">
+    <nav class="flex-column" aria-label="Navegación principal">
+
+        <div class="nav-section-title">PRINCIPAL</div>
 
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span>
+            <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">
                 Inicio
             </NavLink>
         </div>
 
-        <AuthorizeView Roles="Cliente">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/catalogo">
+                Catálogo público
+            </NavLink>
+        </div>
+
+        <AuthorizeView Roles="Cliente,Administrador">
             <Authorized>
+                <div class="nav-section-title">CONSULTAS</div>
+
                 <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="catalogo">
-                        <span class="bi bi-grid-fill-nav-menu" aria-hidden="true"></span>
-                        Catálogo
+                    <NavLink class="nav-link" href="/productos">
+                        Productos
+                    </NavLink>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="/categorias">
+                        Categorías
                     </NavLink>
                 </div>
             </Authorized>
@@ -33,38 +49,77 @@
 
         <AuthorizeView Roles="Administrador">
             <Authorized>
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="productos">
-                        <span class="bi bi-box-seam-fill-nav-menu" aria-hidden="true"></span>
-                        Productos
-                    </NavLink>
-                </div>
+                <div class="nav-section-title">ADMINISTRACIÓN</div>
 
                 <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="categorias">
-                        <span class="bi bi-tags-fill-nav-menu" aria-hidden="true"></span>
-                        Categorías
-                    </NavLink>
-                </div>
-
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="inventario">
-                        <span class="bi bi-clipboard-data-fill-nav-menu" aria-hidden="true"></span>
+                    <NavLink class="nav-link" href="/inventario">
                         Inventario
                     </NavLink>
                 </div>
 
                 <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="movimientoinventario">
-                        <span class="bi bi-arrow-left-right" aria-hidden="true"></span>
+                    <NavLink class="nav-link" href="/movimientoinventario">
                         Movimientos
                     </NavLink>
                 </div>
 
                 <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="usuario">
-                        <span class="bi bi-people-fill-nav-menu" aria-hidden="true"></span>
+                    <NavLink class="nav-link" href="/admin/usuario">
                         Usuarios
+                    </NavLink>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="/admin/permisos">
+                        Permisos
+                    </NavLink>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="/admin/roles-permisos">
+                        Roles y permisos
+                    </NavLink>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="/admin/clientes">
+                        Clientes
+                    </NavLink>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="/admin/proveedores">
+                        Proveedores
+                    </NavLink>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="/compras">
+                        Compras
+                    </NavLink>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="/ventas">
+                        Ventas
+                    </NavLink>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="/admin/departamentos">
+                        Departamentos
+                    </NavLink>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="/admin/empleados">
+                        Empleados
+                    </NavLink>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="/descuentos">
+                        Descuentos
                     </NavLink>
                 </div>
             </Authorized>
@@ -72,9 +127,8 @@
 
         <AuthorizeView>
             <Authorized>
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="logout">
-                        <span class="bi bi-box-arrow-right" aria-hidden="true"></span>
+                <div class="nav-item px-3 nav-session-link">
+                    <NavLink class="nav-link" href="/logout">
                         Cerrar sesión
                     </NavLink>
                 </div>
@@ -82,8 +136,7 @@
 
             <NotAuthorized>
                 <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="login">
-                        <span class="bi bi-box-arrow-in-right" aria-hidden="true"></span>
+                    <NavLink class="nav-link" href="/login">
                         Iniciar sesión
                     </NavLink>
                 </div>
@@ -94,11 +147,7 @@
 </div>
 
 @code {
-    private bool collapseNavMenu = true;
-
-    // En móvil el menú arranca colapsado; en escritorio el CSS lo ignora
-    // y siempre se muestra expandido.
-    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+    private bool collapseNavMenu;
 
     private void ToggleNavMenu()
     {
