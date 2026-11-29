@@ -1,0 +1,464 @@
+﻿@page "/admin/proveedores"
+@using Microsoft.AspNetCore.Authorization
+@using SysGestionVentas.ApiClient.DTOs.Administracion
+@using SysGestionVentas.ApiClient.Services.Interfaces
+@attribute [Authorize(Roles = "Administrador")]
+@inject IAdministracionApiService Api
+
+<PageTitle>Proveedores</PageTitle>
+
+<h3>Gestión de proveedores</h3>
+
+@if (!string.IsNullOrWhiteSpace(mensaje))
+{
+    <div class="alert @(esError ? "alert-danger" : "alert-success")">
+        @mensaje
+    </div>
+}
+
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    <button class="btn btn-primary" @onclick="Nuevo">
+        Nuevo proveedor
+    </button>
+
+    <button class="btn btn-outline-secondary"
+            @onclick="Cargar"
+            disabled="@cargando">
+        Actualizar
+    </button>
+</div>
+
+@if (cargando)
+{
+    <p>Cargando proveedores...</p>
+}
+else if (proveedores.Count == 0)
+{
+    <div class="alert alert-info">
+        No hay proveedores para mostrar.
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Proveedor</th>
+                    <th>Empresa</th>
+                    <th>Teléfono</th>
+                    <th>NIT</th>
+                    <th>Estado</th>
+                    <th class="text-end">Acciones</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (var proveedor in proveedores)
+                {
+                    <tr>
+                        <td>@proveedor.Nombre @proveedor.Apellido</td>
+                        <td>@proveedor.NombreEmpresa</td>
+                        <td>@proveedor.Telefono</td>
+                        <td>@proveedor.Nit</td>
+                        <td>
+                            <span class="badge @(proveedor.IdEstado == 1 ? "bg-success" : "bg-secondary")">
+                                @(proveedor.IdEstado == 1 ? "Activo" : "Inactivo")
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            <button class="btn btn-sm btn-outline-primary me-1"
+                                    @onclick="() => Editar(proveedor)">
+                                Editar
+                            </button>
+
+                            @if (proveedor.IdEstado == 1)
+                            {
+                                <button class="btn btn-sm btn-outline-danger"
+                                        @onclick="() => CambiarEstado(proveedor)">
+                                    Desactivar
+                                </button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-outline-success"
+                                        @onclick="() => CambiarEstado(proveedor)">
+                                    Reactivar
+                                </button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (totalPaginas > 1)
+{
+    <div class="d-flex align-items-center gap-2 mt-3">
+        <button class="btn btn-outline-secondary btn-sm"
+                disabled="@(paginaActual == 0 || cargando)"
+                @onclick="Anterior">
+            Anterior
+        </button>
+
+        <span>Página @(paginaActual + 1) de @totalPaginas</span>
+
+        <button class="btn btn-outline-secondary btn-sm"
+                disabled="@(paginaActual + 1 >= totalPaginas || cargando)"
+                @onclick="Siguiente">
+            Siguiente
+        </button>
+    </div>
+}
+
+@if (mostrarFormulario)
+{
+    <div class="card mt-4">
+        <div class="card-header">
+            @(esEdicion ? "Editar proveedor" : "Registrar proveedor")
+        </div>
+
+        <div class="card-body">
+            <EditForm Model="formulario" OnValidSubmit="Guardar">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Nombre</label>
+                        <InputText class="form-control"
+                                   @bind-Value="formulario.Nombre" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Apellido</label>
+                        <InputText class="form-control"
+                                   @bind-Value="formulario.Apellido" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Nombre de empresa</label>
+                        <InputText class="form-control"
+                                   @bind-Value="formulario.NombreEmpresa" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Teléfono</label>
+                        <InputText class="form-control"
+                                   @bind-Value="formulario.Telefono" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">DUI</label>
+                        <InputText class="form-control"
+                                   @bind-Value="formulario.Dui" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">NIT</label>
+                        <InputText class="form-control"
+                                   @bind-Value="formulario.Nit" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">NRC</label>
+                        <InputText class="form-control"
+                                   @bind-Value="formulario.Nrc" />
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label">Dirección</label>
+                        <InputText class="form-control"
+                                   @bind-Value="formulario.Direccion" />
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label">Descripción</label>
+                        <InputTextArea class="form-control"
+                                       @bind-Value="formulario.Descripcion" />
+                    </div>
+                </div>
+
+                <div class="mt-3 d-flex gap-2">
+                    <button type="submit"
+                            class="btn btn-primary"
+                            disabled="@guardando">
+                        @(guardando ? "Guardando..." : "Guardar")
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            @onclick="Cancelar">
+                        Cancelar
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    private const int TamanoPagina = 10;
+
+    private List<ProveedorDto> proveedores = new();
+
+    private int paginaActual;
+    private int totalPaginas;
+
+    private bool cargando;
+    private bool guardando;
+    private bool mostrarFormulario;
+    private bool esEdicion;
+    private bool esError;
+
+    private int idEdicion;
+    private int estadoEdicion = 1;
+
+    private string? mensaje;
+
+    private ProveedorFormulario formulario = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Cargar();
+    }
+
+    private async Task Cargar()
+    {
+        cargando = true;
+        mensaje = null;
+
+        try
+        {
+            var respuesta = await Api.Proveedores(
+                paginaActual,
+                TamanoPagina
+            );
+
+            proveedores = respuesta?.Content?.ToList() ?? new();
+            totalPaginas = respuesta?.TotalPages ?? 0;
+        }
+        catch (Exception ex)
+        {
+            MostrarError($"No fue posible cargar los proveedores: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private void Nuevo()
+    {
+        esEdicion = false;
+        idEdicion = 0;
+        estadoEdicion = 1;
+
+        formulario = new();
+        mostrarFormulario = true;
+        mensaje = null;
+    }
+
+    private void Editar(ProveedorDto proveedor)
+    {
+        esEdicion = true;
+        idEdicion = proveedor.IdProveedor;
+        estadoEdicion = proveedor.IdEstado;
+
+        formulario = new()
+        {
+            Nombre = proveedor.Nombre,
+            Apellido = proveedor.Apellido,
+            Direccion = proveedor.Direccion,
+            Telefono = proveedor.Telefono,
+            Dui = proveedor.Dui,
+            NombreEmpresa = proveedor.NombreEmpresa,
+            Nit = proveedor.Nit,
+            Nrc = proveedor.Nrc,
+            Descripcion = proveedor.Descripcion
+        };
+
+        mostrarFormulario = true;
+        mensaje = null;
+    }
+
+    private async Task Guardar()
+    {
+        guardando = true;
+        mensaje = null;
+
+        try
+        {
+            if (esEdicion)
+            {
+                var dto = new ProveedorModificarDto
+                {
+                    IdProveedor = idEdicion,
+                    Nombre = formulario.Nombre.Trim(),
+                    Apellido = formulario.Apellido.Trim(),
+                    Direccion = formulario.Direccion.Trim(),
+                    Telefono = formulario.Telefono.Trim(),
+                    Dui = formulario.Dui.Trim(),
+                    NombreEmpresa = formulario.NombreEmpresa.Trim(),
+                    Nit = formulario.Nit.Trim(),
+                    Nrc = formulario.Nrc.Trim(),
+                    Descripcion = formulario.Descripcion.Trim(),
+                    IdEstado = estadoEdicion
+                };
+
+                await Api.ActualizarProveedor(dto);
+            }
+            else
+            {
+                var dto = new ProveedorGuardarDto
+                {
+                    Nombre = formulario.Nombre.Trim(),
+                    Apellido = formulario.Apellido.Trim(),
+                    Direccion = formulario.Direccion.Trim(),
+                    Telefono = formulario.Telefono.Trim(),
+                    Dui = formulario.Dui.Trim(),
+                    NombreEmpresa = formulario.NombreEmpresa.Trim(),
+                    Nit = formulario.Nit.Trim(),
+                    Nrc = formulario.Nrc.Trim(),
+                    Descripcion = formulario.Descripcion.Trim()
+                };
+
+                await Api.CrearProveedor(dto);
+            }
+
+            mostrarFormulario = false;
+
+            MostrarExito(
+                esEdicion
+                    ? "Proveedor actualizado correctamente."
+                    : "Proveedor registrado correctamente."
+            );
+
+            await Cargar();
+        }
+        catch (Exception ex)
+        {
+            MostrarError($"No fue posible guardar el proveedor: {ex.Message}");
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private async Task CambiarEstado(ProveedorDto proveedor)
+    {
+        try
+        {
+            var nuevoEstado = proveedor.IdEstado == 1 ? 2 : 1;
+
+            var dto = new ProveedorModificarDto
+            {
+                IdProveedor = proveedor.IdProveedor,
+                Nombre = proveedor.Nombre,
+                Apellido = proveedor.Apellido,
+                Direccion = proveedor.Direccion,
+                Telefono = proveedor.Telefono,
+                Dui = proveedor.Dui,
+                NombreEmpresa = proveedor.NombreEmpresa,
+                Nit = proveedor.Nit,
+                Nrc = proveedor.Nrc,
+                Descripcion = proveedor.Descripcion,
+                IdEstado = nuevoEstado
+            };
+
+            await Api.ActualizarProveedor(dto);
+
+            MostrarExito(
+                nuevoEstado == 1
+                    ? "Proveedor reactivado correctamente."
+                    : "Proveedor desactivado correctamente."
+            );
+
+            await Cargar();
+        }
+        catch (Exception ex)
+        {
+            MostrarError($"No fue posible cambiar el estado: {ex.Message}");
+        }
+    }
+
+    private async Task Anterior()
+    {
+        if (paginaActual > 0)
+        {
+            paginaActual--;
+            await Cargar();
+        }
+    }
+
+    private async Task Siguiente()
+    {
+        if (paginaActual + 1 < totalPaginas)
+        {
+            paginaActual++;
+            await Cargar();
+        }
+    }
+
+    private void Cancelar()
+    {
+        mostrarFormulario = false;
+    }
+
+    private void MostrarExito(string texto)
+    {
+        mensaje = texto;
+        esError = false;
+    }
+
+    private void MostrarError(string texto)
+    {
+        mensaje = texto;
+        esError = true;
+    }
+
+    private sealed class ProveedorFormulario
+    {
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(50, MinimumLength = 2)]
+        public string Nombre { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(50, MinimumLength = 2)]
+        public string Apellido { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.StringLength(255)]
+        public string Direccion { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.StringLength(20)]
+        public string Telefono { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.RegularExpression(
+            @"^$|^\d{8}-\d$",
+            ErrorMessage = "El DUI debe tener el formato 00000000-0."
+        )]
+        public string Dui { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(150, MinimumLength = 3)]
+        public string NombreEmpresa { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.RegularExpression(
+            @"^$|^\d{4}-\d{6}-\d{3}-\d$",
+            ErrorMessage = "El NIT no tiene el formato esperado."
+        )]
+        public string Nit { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.RegularExpression(
+            @"^$|^\d{1,8}-\d$",
+            ErrorMessage = "El NRC no tiene el formato esperado."
+        )]
+        public string Nrc { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.StringLength(255)]
+        public string Descripcion { get; set; } = "";
+    }
+}
