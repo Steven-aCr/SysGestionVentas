@@ -1,0 +1,577 @@
+﻿
+@page "/admin/empleados"
+
+@using Microsoft.AspNetCore.Authorization
+@using SysGestionVentas.ApiClient.DTOs.Empleados
+@using SysGestionVentas.ApiClient.DTOs.Paginacion
+@using SysGestionVentas.ApiClient.Services.Interfaces
+
+@attribute [Authorize(Roles = "Administrador")]
+
+@inject IEmpleadoApiService EmpleadoService
+
+<PageTitle>Empleados</PageTitle>
+
+<div class="container-fluid mt-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Empleados</h2>
+            <p class="text-muted mb-0">
+                Administración del personal de la empresa.
+            </p>
+        </div>
+
+        <button class="btn btn-primary"
+                @onclick="NuevoEmpleado">
+            Nuevo empleado
+        </button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(mensaje))
+    {
+        <div class="alert alert-success alert-dismissible">
+            @mensaje
+            <button type="button"
+                    class="btn-close"
+                    @onclick="() => mensaje = null">
+            </button>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(error))
+    {
+        <div class="alert alert-danger alert-dismissible">
+            @error
+            <button type="button"
+                    class="btn-close"
+                    @onclick="() => error = null">
+            </button>
+        </div>
+    }
+
+    @if (mostrarFormulario)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    @(idEdicion == 0
+                        ? "Registrar empleado"
+                        : "Modificar empleado")
+                </h5>
+            </div>
+
+            <div class="card-body">
+
+                <EditForm Model="formulario"
+                          OnValidSubmit="GuardarEmpleado">
+
+                    <DataAnnotationsValidator />
+
+                    <ValidationSummary class="text-danger" />
+
+                    <h6 class="text-primary mb-3">
+                        Información personal
+                    </h6>
+
+                    <div class="row g-3">
+
+                        <div class="col-md-6">
+                            <label class="form-label">Nombre</label>
+                            <InputText class="form-control"
+                                       @bind-Value="formulario.Nombre" />
+                            <ValidationMessage For="@(() => formulario.Nombre)" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Apellido</label>
+                            <InputText class="form-control"
+                                       @bind-Value="formulario.Apellido" />
+                            <ValidationMessage For="@(() => formulario.Apellido)" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Dirección</label>
+                            <InputText class="form-control"
+                                       @bind-Value="formulario.Direccion" />
+                            <ValidationMessage For="@(() => formulario.Direccion)" />
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label">Teléfono</label>
+                            <InputText class="form-control"
+                                       placeholder="1234-5678"
+                                       @bind-Value="formulario.Telefono" />
+                            <ValidationMessage For="@(() => formulario.Telefono)" />
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label">DUI</label>
+                            <InputText class="form-control"
+                                       placeholder="12345678-9"
+                                       @bind-Value="formulario.Dui" />
+                            <ValidationMessage For="@(() => formulario.Dui)" />
+                        </div>
+
+                    </div>
+
+                    <hr />
+
+                    <h6 class="text-primary mb-3">
+                        Información laboral
+                    </h6>
+
+                    <div class="row g-3">
+
+                        <div class="col-md-4">
+                            <label class="form-label">
+                                Código de empleado
+                            </label>
+
+                            <InputText class="form-control"
+                                       @bind-Value="formulario.CodigoEmpleado" />
+
+                            <ValidationMessage For="@(() => formulario.CodigoEmpleado)" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">
+                                Fecha de contratación
+                            </label>
+
+                            <InputDate class="form-control"
+                                       @bind-Value="formulario.FechaContratacion" />
+
+                            <ValidationMessage For="@(() => formulario.FechaContratacion)" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Salario</label>
+
+                            <InputNumber class="form-control"
+                                         @bind-Value="formulario.Salario"
+                                         step="0.01" />
+
+                            <ValidationMessage For="@(() => formulario.Salario)" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">
+                                ID del departamento (opcional)
+                            </label>
+
+                            <InputNumber class="form-control"
+                                         @bind-Value="formulario.IdDepartamento" />
+
+                            <small class="text-muted">
+                                Deja vacío si el empleado todavía no pertenece
+                                a un departamento.
+                            </small>
+
+                            <ValidationMessage For="@(() => formulario.IdDepartamento)" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">
+                                ID del usuario asociado (opcional)
+                            </label>
+
+                            <InputNumber class="form-control"
+                                         @bind-Value="formulario.IdUsuario" />
+
+                            <small class="text-muted">
+                                Solo si ya existe una cuenta de usuario
+                                que deba asociarse al empleado.
+                            </small>
+
+                            <ValidationMessage For="@(() => formulario.IdUsuario)" />
+                        </div>
+
+                    </div>
+
+                    <div class="mt-4">
+                        <button type="submit"
+                                class="btn btn-success"
+                                disabled="@guardando">
+                            @(guardando ? "Guardando..." : "Guardar")
+                        </button>
+
+                        <button type="button"
+                                class="btn btn-secondary ms-2"
+                                @onclick="CancelarFormulario"
+                                disabled="@guardando">
+                            Cancelar
+                        </button>
+                    </div>
+
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    <div class="card shadow-sm">
+
+        <div class="card-header">
+            <h5 class="mb-0">Listado de empleados</h5>
+        </div>
+
+        <div class="card-body">
+
+            <div class="row g-2 mb-3">
+
+                <div class="col-md-6">
+                    <input class="form-control"
+                           placeholder="Buscar por código o nombre..."
+                           @bind="busqueda"
+                           @bind:event="oninput" />
+                </div>
+
+                <div class="col-md-3">
+                    <select class="form-select" @bind="filtroEstado">
+                        <option value="">Todos los estados</option>
+                        <option value="1">Activos</option>
+                        <option value="2">Inactivos</option>
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <button class="btn btn-outline-primary w-100"
+                            @onclick="Buscar">
+                        Buscar
+                    </button>
+                </div>
+
+            </div>
+
+            @if (cargando)
+            {
+                <div class="text-center p-4">
+                    <div class="spinner-border text-primary"></div>
+                    <p class="mt-2">Cargando empleados...</p>
+                </div>
+            }
+            else if (empleados.Count == 0)
+            {
+                <div class="alert alert-info">
+                    No se encontraron empleados.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+
+                    <table class="table table-hover align-middle">
+
+                        <thead>
+                            <tr>
+                                <th>Código</th>
+                                <th>Empleado</th>
+                                <th>Departamento</th>
+                                <th>Contratación</th>
+                                <th>Salario</th>
+                                <th>Estado</th>
+                                <th class="text-end">Acciones</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var empleado in empleados)
+                            {
+                                <tr @key="empleado.IdEmpleado">
+
+                                    <td>
+                                        <strong>@empleado.CodigoEmpleado</strong>
+                                    </td>
+
+                                    <td>
+                                        @empleado.Nombre @empleado.Apellido
+                                    </td>
+
+                                    <td>
+                                        @(empleado.NombreDepartamento ?? "Sin departamento")
+                                    </td>
+
+                                    <td>
+                                        @empleado.FechaContratacion.ToString("dd/MM/yyyy")
+                                    </td>
+
+                                    <td>
+                                        @empleado.Salario.ToString("C2")
+                                    </td>
+
+                                    <td>
+                                        @if (empleado.Activo)
+                                        {
+                                            <span class="badge bg-success">
+                                                Activo
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">
+                                                Inactivo
+                                            </span>
+                                        }
+                                    </td>
+
+                                    <td class="text-end">
+
+                                        <button class="btn btn-sm btn-outline-primary"
+                                                @onclick="() => EditarEmpleado(empleado)">
+                                            Editar
+                                        </button>
+
+                                        <button class="btn btn-sm @(empleado.Activo ? "btn-outline-danger" : "btn-outline-success") ms-1"
+                                                @onclick="() => CambiarEstado(empleado)">
+                                            @(empleado.Activo ? "Desactivar" : "Activar")
+                                        </button>
+
+                                    </td>
+
+                                </tr>
+                            }
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mt-3">
+
+                    <span class="text-muted">
+                        Página @(pagina + 1) de @Math.Max(totalPaginas, 1)
+                        — @totalRegistros empleados
+                    </span>
+
+                    <div>
+                        <button class="btn btn-outline-secondary btn-sm"
+                                disabled="@(pagina <= 0)"
+                                @onclick="PaginaAnterior">
+                            Anterior
+                        </button>
+
+                        <button class="btn btn-outline-secondary btn-sm ms-2"
+                                disabled="@(pagina + 1 >= totalPaginas)"
+                                @onclick="PaginaSiguiente">
+                            Siguiente
+                        </button>
+                    </div>
+
+                </div>
+            }
+
+        </div>
+    </div>
+</div>
+
+@code {
+
+    private List<EmpleadoDto> empleados = [];
+
+    private EmpleadoGuardarDto formulario = new();
+
+    private bool mostrarFormulario;
+    private bool guardando;
+    private bool cargando;
+
+    private int idEdicion;
+    private int pagina;
+    private int totalPaginas;
+    private long totalRegistros;
+
+    private const int TamanoPagina = 10;
+
+    private string busqueda = "";
+    private string filtroEstado = "";
+
+    private string? error;
+    private string? mensaje;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarEmpleados();
+    }
+
+    private async Task CargarEmpleados()
+    {
+        cargando = true;
+        error = null;
+
+        try
+        {
+            int? estado = int.TryParse(filtroEstado, out var valor)
+                ? valor
+                : null;
+
+            var resultado = await EmpleadoService.ObtenerTodosAsync(
+                pagina,
+                TamanoPagina,
+                busqueda,
+                estado
+            );
+
+            empleados = resultado.Content;
+            totalPaginas = resultado.TotalPages;
+            totalRegistros = resultado.TotalElements;
+        }
+        catch (Exception ex)
+        {
+            error = ObtenerMensaje(ex);
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private async Task Buscar()
+    {
+        pagina = 0;
+        await CargarEmpleados();
+    }
+
+    private void NuevoEmpleado()
+    {
+        formulario = new EmpleadoGuardarDto
+        {
+            FechaContratacion = DateTime.Today
+        };
+
+        idEdicion = 0;
+        mostrarFormulario = true;
+        error = null;
+        mensaje = null;
+    }
+
+    private void EditarEmpleado(EmpleadoDto empleado)
+    {
+        formulario = new EmpleadoGuardarDto
+        {
+            Nombre = empleado.Nombre,
+            Apellido = empleado.Apellido,
+            Direccion = empleado.Direccion,
+            Telefono = empleado.Telefono,
+            Dui = empleado.Dui,
+            CodigoEmpleado = empleado.CodigoEmpleado,
+            FechaContratacion = empleado.FechaContratacion,
+            Salario = empleado.Salario,
+            IdDepartamento = empleado.IdDepartamento,
+            IdUsuario = empleado.IdUsuario
+        };
+
+        idEdicion = empleado.IdEmpleado;
+        mostrarFormulario = true;
+        error = null;
+        mensaje = null;
+    }
+
+    private async Task GuardarEmpleado()
+    {
+        guardando = true;
+        error = null;
+        mensaje = null;
+
+        try
+        {
+            if (idEdicion == 0)
+            {
+                await EmpleadoService.CrearAsync(formulario);
+                mensaje = "Empleado registrado correctamente.";
+            }
+            else
+            {
+                var dto = new EmpleadoModificarDto
+                {
+                    Nombre = formulario.Nombre,
+                    Apellido = formulario.Apellido,
+                    Direccion = formulario.Direccion,
+                    Telefono = formulario.Telefono,
+                    Dui = formulario.Dui,
+                    CodigoEmpleado = formulario.CodigoEmpleado,
+                    FechaContratacion = formulario.FechaContratacion,
+                    Salario = formulario.Salario,
+                    IdDepartamento = formulario.IdDepartamento,
+                    IdUsuario = formulario.IdUsuario
+                };
+
+                await EmpleadoService.ModificarAsync(idEdicion, dto);
+                mensaje = "Empleado actualizado correctamente.";
+            }
+
+            mostrarFormulario = false;
+            pagina = 0;
+
+            await CargarEmpleados();
+        }
+        catch (Exception ex)
+        {
+            error = ObtenerMensaje(ex);
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private async Task CambiarEstado(EmpleadoDto empleado)
+    {
+        error = null;
+        mensaje = null;
+
+        try
+        {
+            bool nuevoEstado = !empleado.Activo;
+
+            await EmpleadoService.CambiarEstadoAsync(
+                empleado.IdEmpleado,
+                nuevoEstado
+            );
+
+            mensaje = nuevoEstado
+                ? "Empleado activado correctamente."
+                : "Empleado desactivado correctamente.";
+
+            await CargarEmpleados();
+        }
+        catch (Exception ex)
+        {
+            error = ObtenerMensaje(ex);
+        }
+    }
+
+    private async Task PaginaAnterior()
+    {
+        if (pagina <= 0)
+            return;
+
+        pagina--;
+        await CargarEmpleados();
+    }
+
+    private async Task PaginaSiguiente()
+    {
+        if (pagina + 1 >= totalPaginas)
+            return;
+
+        pagina++;
+        await CargarEmpleados();
+    }
+
+    private void CancelarFormulario()
+    {
+        mostrarFormulario = false;
+        idEdicion = 0;
+        formulario = new();
+    }
+
+    private static string ObtenerMensaje(Exception ex)
+    {
+        if (ex is HttpRequestException httpEx &&
+            !string.IsNullOrWhiteSpace(httpEx.Message))
+        {
+            return httpEx.Message;
+        }
+
+        return ex.Message;
+    }
+}
