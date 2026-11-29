@@ -1,0 +1,323 @@
+﻿@page "/admin/permisos"
+@using Microsoft.AspNetCore.Authorization
+@using SysGestionVentas.ApiClient.DTOs.Administracion
+@using SysGestionVentas.ApiClient.Services.Interfaces
+@attribute [Authorize(Roles = "Administrador")]
+@inject IAdministracionApiService Api
+
+<PageTitle>Permisos</PageTitle>
+
+<h3>Gestión de permisos</h3>
+
+@if (!string.IsNullOrWhiteSpace(mensaje))
+{
+    <div class="alert @(esError ? "alert-danger" : "alert-success")">
+        @mensaje
+    </div>
+}
+
+<div class="d-flex gap-2 mb-3">
+    <button class="btn btn-primary" @onclick="Nuevo">
+        Nuevo permiso
+    </button>
+
+    <button class="btn btn-outline-secondary"
+            @onclick="Cargar"
+            disabled="@cargando">
+        Actualizar
+    </button>
+</div>
+
+@if (cargando)
+{
+    <p>Cargando permisos...</p>
+}
+else if (permisos.Count == 0)
+{
+    <div class="alert alert-info">
+        No hay permisos registrados.
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Descripción</th>
+                    <th>Estado</th>
+                    <th class="text-end">Acciones</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (var permiso in permisos)
+                {
+                    <tr>
+                        <td>@permiso.Nombre</td>
+                        <td>@permiso.Descripcion</td>
+                        <td>
+                            <span class="badge @(permiso.Activo ? "bg-success" : "bg-secondary")">
+                                @(permiso.Activo ? "Activo" : "Inactivo")
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            <button class="btn btn-sm btn-outline-primary me-1"
+                                    @onclick="() => Editar(permiso)">
+                                Editar
+                            </button>
+
+                            <button class="btn btn-sm @(permiso.Activo ? "btn-outline-danger" : "btn-outline-success")"
+                                    @onclick="() => CambiarEstado(permiso)">
+                                @(permiso.Activo ? "Desactivar" : "Activar")
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (totalPaginas > 1)
+{
+    <div class="d-flex align-items-center gap-2">
+        <button class="btn btn-outline-secondary btn-sm"
+                disabled="@(paginaActual == 0 || cargando)"
+                @onclick="Anterior">
+            Anterior
+        </button>
+
+        <span>Página @(paginaActual + 1) de @totalPaginas</span>
+
+        <button class="btn btn-outline-secondary btn-sm"
+                disabled="@(paginaActual + 1 >= totalPaginas || cargando)"
+                @onclick="Siguiente">
+            Siguiente
+        </button>
+    </div>
+}
+
+@if (mostrarFormulario)
+{
+    <div class="card mt-4">
+        <div class="card-header">
+            @(esEdicion ? "Editar permiso" : "Crear permiso")
+        </div>
+
+        <div class="card-body">
+            <EditForm Model="formulario" OnValidSubmit="Guardar">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="mb-3">
+                    <label class="form-label">Nombre</label>
+                    <InputText class="form-control"
+                               @bind-Value="formulario.Nombre" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Descripción</label>
+                    <InputTextArea class="form-control"
+                                   @bind-Value="formulario.Descripcion" />
+                </div>
+
+                <button type="submit"
+                        class="btn btn-primary"
+                        disabled="@guardando">
+                    @(guardando ? "Guardando..." : "Guardar")
+                </button>
+
+                <button type="button"
+                        class="btn btn-outline-secondary ms-2"
+                        @onclick="Cancelar">
+                    Cancelar
+                </button>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    private const int TamanoPagina = 10;
+
+    private List<PermisoDto> permisos = new();
+
+    private int paginaActual;
+    private int totalPaginas;
+    private int idEdicion;
+
+    private bool cargando;
+    private bool guardando;
+    private bool mostrarFormulario;
+    private bool esEdicion;
+    private bool esError;
+
+    private string? mensaje;
+
+    private PermisoFormulario formulario = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Cargar();
+    }
+
+    private async Task Cargar()
+    {
+        cargando = true;
+        mensaje = null;
+
+        try
+        {
+            var respuesta = await Api.Permisos(
+                paginaActual,
+                TamanoPagina
+            );
+
+            permisos = respuesta?.Content?.ToList() ?? new();
+            totalPaginas = respuesta?.TotalPages ?? 0;
+        }
+        catch (Exception ex)
+        {
+            MostrarError($"No fue posible cargar los permisos: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private void Nuevo()
+    {
+        esEdicion = false;
+        idEdicion = 0;
+        formulario = new();
+        mostrarFormulario = true;
+        mensaje = null;
+    }
+
+    private void Editar(PermisoDto permiso)
+    {
+        esEdicion = true;
+        idEdicion = permiso.PermisoId;
+
+        formulario = new()
+        {
+            Nombre = permiso.Nombre,
+            Descripcion = permiso.Descripcion ?? ""
+        };
+
+        mostrarFormulario = true;
+        mensaje = null;
+    }
+
+    private async Task Guardar()
+    {
+        guardando = true;
+
+        try
+        {
+            var dto = new PermisoGuardarDto
+            {
+                Nombre = formulario.Nombre.Trim(),
+                Descripcion = formulario.Descripcion.Trim()
+            };
+
+            if (esEdicion)
+            {
+                await Api.ActualizarPermiso(idEdicion, dto);
+            }
+            else
+            {
+                await Api.CrearPermiso(dto);
+            }
+
+            mostrarFormulario = false;
+
+            MostrarExito(
+                esEdicion
+                    ? "Permiso actualizado correctamente."
+                    : "Permiso creado correctamente."
+            );
+
+            await Cargar();
+        }
+        catch (Exception ex)
+        {
+            MostrarError($"No fue posible guardar el permiso: {ex.Message}");
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private async Task CambiarEstado(PermisoDto permiso)
+    {
+        try
+        {
+            await Api.EstadoPermiso(
+                permiso.PermisoId,
+                !permiso.Activo
+            );
+
+            MostrarExito(
+                permiso.Activo
+                    ? "Permiso desactivado correctamente."
+                    : "Permiso activado correctamente."
+            );
+
+            await Cargar();
+        }
+        catch (Exception ex)
+        {
+            MostrarError($"No fue posible cambiar el estado: {ex.Message}");
+        }
+    }
+
+    private async Task Anterior()
+    {
+        if (paginaActual > 0)
+        {
+            paginaActual--;
+            await Cargar();
+        }
+    }
+
+    private async Task Siguiente()
+    {
+        if (paginaActual + 1 < totalPaginas)
+        {
+            paginaActual++;
+            await Cargar();
+        }
+    }
+
+    private void Cancelar()
+    {
+        mostrarFormulario = false;
+    }
+
+    private void MostrarExito(string texto)
+    {
+        mensaje = texto;
+        esError = false;
+    }
+
+    private void MostrarError(string texto)
+    {
+        mensaje = texto;
+        esError = true;
+    }
+
+    private sealed class PermisoFormulario
+    {
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(100, MinimumLength = 2)]
+        public string Nombre { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.StringLength(255)]
+        public string Descripcion { get; set; } = "";
+    }
+}

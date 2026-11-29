@@ -1,0 +1,327 @@
+﻿@page "/admin/roles-permisos"
+@using Microsoft.AspNetCore.Authorization
+@using SysGestionVentas.ApiClient.DTOs.Administracion
+@using SysGestionVentas.ApiClient.Services.Interfaces
+@attribute [Authorize(Roles = "Administrador")]
+@inject IAdministracionApiService Api
+
+<PageTitle>Roles y permisos</PageTitle>
+
+<h3>Asignación de permisos por rol</h3>
+
+@if (!string.IsNullOrWhiteSpace(mensaje))
+{
+    <div class="alert @(esError ? "alert-danger" : "alert-success")">
+        @mensaje
+    </div>
+}
+
+<div class="card mb-3">
+    <div class="card-body">
+        <label class="form-label" for="rolSelect">
+            Seleccionar rol
+        </label>
+
+        <select id="rolSelect"
+                class="form-select"
+                value="@rolSeleccionado"
+                @onchange="CambiarRol">
+            <option value="0">Seleccione un rol...</option>
+
+            @foreach (var rol in roles)
+            {
+                <option value="@rol.RolId">
+                    @rol.Nombre
+                </option>
+            }
+        </select>
+
+        @if (rolSeleccionado > 0)
+        {
+            <div class="mt-3">
+                <label class="form-label" for="permisoSelect">
+                    Agregar permiso activo
+                </label>
+
+                <div class="d-flex gap-2">
+                    <select id="permisoSelect"
+                            class="form-select"
+                            @bind="permisoSeleccionado">
+                        <option value="0">Seleccione un permiso...</option>
+
+                        @foreach (var permiso in permisosDisponibles)
+                        {
+                            <option value="@permiso.PermisoId">
+                                @permiso.Nombre
+                            </option>
+                        }
+                    </select>
+
+                    <button class="btn btn-primary text-nowrap"
+                            @onclick="Asignar"
+                            disabled="@(permisoSeleccionado == 0 || guardando)">
+                        Asignar
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@if (rolSeleccionado > 0)
+{
+    <h5>Permisos asignados</h5>
+
+    @if (cargando)
+    {
+        <p>Cargando asignaciones...</p>
+    }
+    else if (asignaciones.Count == 0)
+    {
+        <div class="alert alert-info">
+            Este rol no tiene permisos asignados.
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th>Permiso</th>
+                        <th>Estado del permiso</th>
+                        <th>Acceso del rol</th>
+                        <th class="text-end">Acción</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @foreach (var item in asignaciones)
+                    {
+                        <tr>
+                            <td>
+                                <strong>@item.NombrePermiso</strong>
+
+                                @if (!string.IsNullOrWhiteSpace(item.DescripcionPermiso))
+                                {
+                                    <div class="small text-muted">
+                                        @item.DescripcionPermiso
+                                    </div>
+                                }
+                            </td>
+
+                            <td>
+                                <span class="badge @(item.PermisoActivo ? "bg-success" : "bg-secondary")">
+                                    @(item.PermisoActivo ? "Activo" : "Inactivo")
+                                </span>
+                            </td>
+
+                            <td>
+                                <span class="badge @(item.AccesoEfectivo ? "bg-success" : "bg-warning text-dark")">
+                                    @(item.AccesoEfectivo ? "Con acceso" : "Sin acceso")
+                                </span>
+                            </td>
+
+                            <td class="text-end">
+                                <button class="btn btn-sm @(item.Activo ? "btn-outline-danger" : "btn-outline-success")"
+                                        @onclick="() => CambiarEstado(item)"
+                                        disabled="@guardando">
+                                    @(item.Activo ? "Revocar" : "Habilitar")
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-outline-secondary btn-sm"
+                    disabled="@(paginaActual == 0 || cargando)"
+                    @onclick="Anterior">
+                Anterior
+            </button>
+
+            <span>
+                Página @(paginaActual + 1) de @Math.Max(totalPaginas, 1)
+            </span>
+
+            <button class="btn btn-outline-secondary btn-sm"
+                    disabled="@(paginaActual + 1 >= totalPaginas || cargando)"
+                    @onclick="Siguiente">
+                Siguiente
+            </button>
+        </div>
+    }
+}
+
+@code {
+    private const int TamanoPagina = 10;
+
+    private List<RolDto> roles = new();
+    private List<PermisoDto> permisosDisponibles = new();
+    private List<RolPermisoDto> asignaciones = new();
+
+    private int rolSeleccionado;
+    private int permisoSeleccionado;
+    private int paginaActual;
+    private int totalPaginas;
+
+    private bool cargando;
+    private bool guardando;
+    private bool esError;
+
+    private string? mensaje;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            roles = (await Api.Roles())?.ToList() ?? new();
+
+            await CargarPermisosDisponibles();
+        }
+        catch (Exception ex)
+        {
+            MostrarError($"No fue posible cargar roles y permisos: {ex.Message}");
+        }
+    }
+
+    private async Task CargarPermisosDisponibles()
+    {
+        var respuesta = await Api.PermisosActivos(0, 100);
+
+        permisosDisponibles = respuesta?.Content?.ToList() ?? new();
+    }
+
+    private async Task CambiarRol(ChangeEventArgs e)
+    {
+        int.TryParse(e.Value?.ToString(), out rolSeleccionado);
+
+        permisoSeleccionado = 0;
+        paginaActual = 0;
+        asignaciones.Clear();
+
+        if (rolSeleccionado > 0)
+        {
+            await CargarAsignaciones();
+        }
+    }
+
+    private async Task CargarAsignaciones()
+    {
+        cargando = true;
+
+        try
+        {
+            var respuesta = await Api.PermisosRol(
+                rolSeleccionado,
+                paginaActual,
+                TamanoPagina
+            );
+
+            asignaciones = respuesta?.Content?.ToList() ?? new();
+            totalPaginas = respuesta?.TotalPages ?? 0;
+        }
+        catch (Exception ex)
+        {
+            MostrarError($"No fue posible cargar las asignaciones: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private async Task Asignar()
+    {
+        if (rolSeleccionado <= 0 || permisoSeleccionado <= 0)
+        {
+            return;
+        }
+
+        guardando = true;
+
+        try
+        {
+            await Api.AsignarPermiso(
+                rolSeleccionado,
+                permisoSeleccionado
+            );
+
+            permisoSeleccionado = 0;
+
+            MostrarExito("Permiso asignado correctamente.");
+
+            await CargarAsignaciones();
+        }
+        catch (Exception ex)
+        {
+            MostrarError($"No fue posible asignar el permiso: {ex.Message}");
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private async Task CambiarEstado(RolPermisoDto item)
+    {
+        guardando = true;
+
+        try
+        {
+            await Api.EstadoPermisoRol(
+                rolSeleccionado,
+                item.PermisoId,
+                !item.Activo
+            );
+
+            MostrarExito(
+                item.Activo
+                    ? "Asignación revocada correctamente."
+                    : "Asignación habilitada correctamente."
+            );
+
+            await CargarAsignaciones();
+        }
+        catch (Exception ex)
+        {
+            MostrarError($"No fue posible actualizar la asignación: {ex.Message}");
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private async Task Anterior()
+    {
+        if (paginaActual > 0)
+        {
+            paginaActual--;
+            await CargarAsignaciones();
+        }
+    }
+
+    private async Task Siguiente()
+    {
+        if (paginaActual + 1 < totalPaginas)
+        {
+            paginaActual++;
+            await CargarAsignaciones();
+        }
+    }
+
+    private void MostrarExito(string texto)
+    {
+        mensaje = texto;
+        esError = false;
+    }
+
+    private void MostrarError(string texto)
+    {
+        mensaje = texto;
+        esError = true;
+    }
+}
