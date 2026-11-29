@@ -1,14 +1,15 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
-namespace SysGestionVentas.ApiClient.DTOs.Auth
+namespace SysGestionVentas.ApiClient.DTOs.Auth;
+
+public sealed class LoginRequest
 {
-    public class LoginRequest
-    {
-        public string Email { get; set; } = string.Empty;
-        public string Password { get; set; } = string.Empty;
-    }
+    [Required]
+    [JsonPropertyName("identificador")]
+    public string Identificador { get; set; } = string.Empty;
+
+    [Required]
+    [JsonPropertyName("password")]
+    public string Password { get; set; } = string.Empty;
 }

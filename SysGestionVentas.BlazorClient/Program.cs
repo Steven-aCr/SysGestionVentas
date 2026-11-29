@@ -22,6 +22,6 @@ builder.Services.AddTransient<JwtAuthorizationHandler>();
 var apiConfig = new ApiConfig();
 builder.Configuration.GetSection("ApiConfig").Bind(apiConfig);
 
-builder.Services.AddApiClient(apiConfig);
+builder.Services.AddApiClient<JwtAuthorizationHandler>(apiConfig);
 
 await builder.Build().RunAsync();

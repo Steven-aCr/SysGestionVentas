@@ -15,11 +15,11 @@
             <DataAnnotationsValidator />
 
             <div class="mb-3">
-                <label class="form-label">Correo electrónico</label>
-                <input type="email"
+                <label class="form-label">Correo electrónico o nombre de usuario</label>
+                <input type="text"
                        class="form-control"
-                       @bind="loginModel.Email"
-                       placeholder="correo@ejemplo.com"
+                       @bind="loginModel.Identificador"
+                       placeholder="correo@ejemplo.com o usuario"
                        required />
             </div>
 
