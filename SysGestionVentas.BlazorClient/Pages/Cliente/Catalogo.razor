@@ -55,10 +55,17 @@ else
                 <div class="col">
                     <div class="card h-100 shadow-sm">
                         <div class="card-body">
-                            <span class="badge bg-secondary mb-2">@NombreDeCategoria(p.IdCategoria)</span>
+                            <span class="badge bg-secondary mb-2">
+                                @NombreDeCategoria(p.IdCategoria)
+                            </span>
+
                             <h5 class="card-title">@p.Nombre</h5>
                             <p class="card-text text-muted">@p.Descripcion</p>
-                            <a class="btn btn-sm btn-outline-primary" href="@($"/catalogo/producto/{p.IdProducto}")">Ver detalle</a>
+
+                            <a class="btn btn-sm btn-outline-primary"
+                               href="@($"/catalogo/producto/{p.IdProducto}")">
+                                Ver detalle
+                            </a>
                         </div>
                     </div>
                 </div>
