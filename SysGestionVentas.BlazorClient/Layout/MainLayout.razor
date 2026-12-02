@@ -1,108 +1,68 @@
 ﻿@* ============================================================
    MainLayout.razor
-   Shell principal de la aplicación.
-   - Sidebar fijo con NavMenu.
-   - Top bar con botón hamburger (móvil), búsqueda, usuario y rol.
-   - Theme toggle (claro / oscuro).
+   Dos presentaciones según quién entra:
+   - Administrador: menú lateral + barra superior (panel de gestión).
+   - Visitante o Cliente: tienda con barra superior, sin menú lateral.
    ============================================================ *@
 
 @inherits LayoutComponentBase
 @using Microsoft.AspNetCore.Components.Authorization
-@inject IJSRuntime JS
 
-<div class="page" id="app-shell">
+<AuthorizeView Roles="Administrador">
+    <Authorized Context="admin">
+        <div class="page" id="app-shell">
 
-    @* ---- Sidebar ---- *@
-    <NavMenu @ref="navMenu" />
+            <NavMenu @ref="navMenu" />
 
-    @* ---- Área principal ---- *@
-    <div style="display:flex;flex-direction:column;min-width:0;min-height:100vh;">
+            <div class="content">
+                <header class="top-row" role="banner">
+                    <button id="mobile-menu-btn" class="icon-btn" aria-label="Abrir menú" @onclick="ToggleNav">☰</button>
+                    <span class="top-spacer"></span>
+                </header>
 
-        @* Top bar *@
-        <header class="top-row" role="banner">
+                <main id="main-content" role="main">
+                    @Body
+                </main>
+            </div>
+        </div>
+    </Authorized>
 
-            @* Hamburger — solo visible en móvil (CSS lo oculta en desktop) *@
-            <button id="mobile-menu-btn"
-                    class="icon-btn"
-                    aria-label="Abrir menú"
-                    @onclick="ToggleNav">
-                ☰
-            </button>
+    <NotAuthorized Context="visita">
+        <div class="tienda">
+            <header class="tienda-nav" role="banner">
+                <a href="/" class="tienda-marca"><span class="logo" aria-hidden="true">🛍</span>SysGestionVentas</a>
 
-            <span style="flex:1"></span>
+                <nav class="tienda-menu" aria-label="Principal">
+                    <NavLink href="/" Match="NavLinkMatch.All">Inicio</NavLink>
+                    <NavLink href="/catalogo">Catálogo</NavLink>
+                    <AuthorizeView Roles="Cliente" Context="cliente">
+                        <NavLink href="/productos">Productos</NavLink>
+                        <NavLink href="/categorias">Categorías</NavLink>
+                    </AuthorizeView>
+                </nav>
 
-            @* Theme toggle *@
-            <button class="icon-btn"
-                    aria-label="Cambiar tema"
-                    title="Cambiar tema claro / oscuro"
-                    @onclick="ToggleTheme">
-                ◑
-            </button>
+                <div class="tienda-sesion">
+                    <AuthorizeView Context="sesion">
+                        <Authorized>
+                            <span>@sesion.User.Identity?.Name</span>
+                            <a href="/logout" class="salir">Salir</a>
+                        </Authorized>
+                        <NotAuthorized>
+                            <a href="/login" class="salir">Iniciar sesión</a>
+                        </NotAuthorized>
+                    </AuthorizeView>
+                </div>
+            </header>
 
-            @* Info del usuario autenticado *@
-            <AuthorizeView>
-                <Authorized Context="authCtx">
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="avatar" title="@authCtx.User.Identity?.Name" aria-hidden="true">
-                            @Iniciales(authCtx.User.Identity?.Name)
-                        </div>
-                        <div style="line-height:1.3;min-width:0">
-                            <strong style="font-size:13px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px">
-                                @authCtx.User.Identity?.Name
-                            </strong>
-                            @if (authCtx.User.IsInRole("Administrador"))
-                            {
-                                <span class="badge bg-primary" style="font-size:11px">Administrador</span>
-                            }
-                            else
-                            {
-                                <span class="badge bg-secondary" style="font-size:11px">Cliente</span>
-                            }
-                        </div>
-                        <a href="/logout"
-                           class="btn-outline-secondary btn-sm"
-                           style="margin-left:4px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);color:var(--mut);text-decoration:none;font-size:12px;white-space:nowrap">
-                            Salir
-                        </a>
-                    </div>
-                </Authorized>
-
-                <NotAuthorized>
-                    <a href="/login" class="btn-primary btn-sm">
-                        Iniciar sesión
-                    </a>
-                </NotAuthorized>
-            </AuthorizeView>
-
-        </header>
-
-        @* Contenido de la página *@
-        <main id="main-content" role="main">
-            @Body
-        </main>
-
-    </div>
-</div>
+            <main id="main-content" role="main">
+                @Body
+            </main>
+        </div>
+    </NotAuthorized>
+</AuthorizeView>
 
 @code {
     private NavMenu? navMenu;
 
     private void ToggleNav() => navMenu?.Toggle();
-
-    private async Task ToggleTheme()
-    {
-        await JS.InvokeVoidAsync("sysTheme.toggle");
-    }
-
-    private static string Iniciales(string? nombre)
-    {
-        if (string.IsNullOrWhiteSpace(nombre)) return "?";
-
-        return string.Concat(
-            nombre
-                .Split(new[] { ' ', '@', '.' }, StringSplitOptions.RemoveEmptyEntries)
-                .Take(2)
-                .Select(p => char.ToUpper(p[0]))
-        );
-    }
 }

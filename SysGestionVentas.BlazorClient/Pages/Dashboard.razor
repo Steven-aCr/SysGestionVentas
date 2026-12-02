@@ -1,0 +1,12 @@
+﻿@page "/dashboard"
+@using Microsoft.AspNetCore.Authorization
+@using SysGestionVentas.BlazorClient.Components
+@attribute [Authorize(Roles = "Administrador")]
+
+<PageTitle>Dashboard · SysGestionVentas</PageTitle>
+
+<div class="container">
+    <AuthorizeView>
+        <DashboardAdmin Nombre="@context.User.Identity?.Name" />
+    </AuthorizeView>
+</div>

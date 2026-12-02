@@ -1,0 +1,38 @@
+﻿@* Icono de línea reutilizable. Uso: <Glifo Nombre="editar" /> *@
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="@Trazo" />
+</svg>
+
+@code {
+    [Parameter] public string Nombre { get; set; } = "";
+
+    private string Trazo => Nombre switch
+    {
+        "mas" => "M12 5v14M5 12h14",
+        "actualizar" => "M20 11a8 8 0 10-2 6M20 5v6h-6",
+        "editar" => "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
+        "ver" => "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z",
+        "apagar" => "M12 3v9M7 6a8 8 0 1010 0",
+        "activar" => "M4 12l5 5L20 6",
+        "anular" => "M6 6l12 12M18 6L6 18",
+        "borrar" => "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+        "movimientos" => "M4 8h14l-4-4M20 16H6l4 4",
+        "anterior" => "M15 5l-7 7 7 7",
+        "siguiente" => "M9 5l7 7-7 7",
+        "volver" => "M20 12H4M10 6l-6 6 6 6",
+        "caja" => "M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10",
+        "etiqueta" => "M3 12V4h8l10 10-8 8zM7.5 8h.01",
+        "inventario" => "M4 5h16v4H4zM5 9v11h14V9M9 13h6",
+        "compra" => "M3 4h2l3 12h10l3-8H7M9 20h.01M17 20h.01",
+        "venta" => "M3 20h18M6 16v-5M12 16V5M18 16V9",
+        "descuento" => "M19 5L5 19M7 6h.01M17 18h.01",
+        "persona" => "M12 11a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0",
+        "camion" => "M2 6h11v10H2zM13 10h4l4 4v2h-8M6 19h.01M17 19h.01",
+        "equipo" => "M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M17 5a3.5 3.5 0 010 6M18 15a6 6 0 014 6",
+        "edificio" => "M4 21V4h10v17M14 10h6v11M2 21h20M8 8h2M8 12h2M8 16h2",
+        "escudo" => "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4",
+        "candado" => "M6 11h12v10H6zM9 11V7a3 3 0 016 0v4",
+        _ => ""
+    };
+}

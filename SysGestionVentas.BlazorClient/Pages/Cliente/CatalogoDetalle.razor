@@ -8,12 +8,12 @@
 
 <PageTitle>Detalle del producto</PageTitle>
 
-<div class="container mt-4">
-    <a href="/catalogo" class="btn btn-outline-secondary mb-3">Volver al catálogo</a>
+<div class="container">
+    <a href="/catalogo" class="btn btn-outline-secondary mb-3"><Glifo Nombre="volver" /> Volver al catálogo</a>
 
     @if (cargando)
     {
-        <p>Cargando producto...</p>
+        <div class="text-center p-5"><div class="spinner-border"></div><p class="text-muted mt-2">Cargando producto...</p></div>
     }
     else if (!string.IsNullOrWhiteSpace(error))
     {
@@ -21,15 +21,23 @@
     }
     else if (producto is not null)
     {
-        <div class="card">
-            <div class="card-body">
+        <div class="card vitrina">
+            <div class="producto-img">
                 @if (!string.IsNullOrWhiteSpace(producto.ImagenUrl))
                 {
-                    <img src="@producto.ImagenUrl" alt="@producto.Nombre" class="img-fluid mb-3" style="max-height:280px;object-fit:contain" />
+                    <img src="@producto.ImagenUrl" alt="@producto.Nombre" />
                 }
+                else
+                {
+                    <Glifo Nombre="caja" />
+                }
+            </div>
+            <div class="card-body">
                 <h1>@producto.Nombre</h1>
-                <p>@producto.Descripcion</p>
+                <p class="text-muted">@producto.Descripcion</p>
+                <hr />
                 <p><strong>Código:</strong> @producto.CodigoBarras</p>
+                <a href="/catalogo" class="btn btn-primary">Seguir explorando</a>
             </div>
         </div>
     }

@@ -1,38 +1,83 @@
 ﻿@* ============================================================
    Home.razor  —  / y /home
-   Página de inicio pública.  Sin lógica de negocio.
+   Portada animada para visitantes y clientes.
+   El administrador entra directo al dashboard.
    ============================================================ *@
 
 @page "/"
 @page "/home"
+@layout PortadaLayout
+@using Microsoft.AspNetCore.Components.Authorization
+@inject NavigationManager Navigation
 
 <PageTitle>Inicio · SysGestionVentas</PageTitle>
 
-<div style="min-height:60vh;display:grid;place-items:center;padding:40px 24px">
-    <div style="text-align:center;max-width:480px">
+@if (!revisando)
+{
+    <div class="portada">
+        <i class="mancha m1" aria-hidden="true"></i>
+        <i class="mancha m2" aria-hidden="true"></i>
 
-        <div style="font-size:56px;line-height:1;margin-bottom:16px" aria-hidden="true">🛍</div>
+        <header class="portada-nav">
+            <a href="/" class="portada-marca"><span class="logo" aria-hidden="true">🛍</span>SysGestionVentas</a>
 
-        <h1 style="font-size:32px;letter-spacing:-.03em;margin:0 0 12px">
-            SysGestionVentas
-        </h1>
+            <AuthorizeView Context="sesion">
+                <Authorized>
+                    <div class="portada-sesion">
+                        <span>@sesion.User.Identity?.Name</span>
+                        <a href="/logout" class="pildora">Salir</a>
+                    </div>
+                </Authorized>
+            </AuthorizeView>
+        </header>
 
-        <p class="text-muted" style="font-size:16px;margin:0 0 32px;line-height:1.6">
-            Sistema de gestión de ventas e inventario.
-        </p>
+        <section class="portada-hero">
+            <div class="portada-texto">
+                <h1 class="entra e1">Controla tus ventas, compras e inventario</h1>
+                <p class="entra e2">Sistema de gestión para tu negocio: documentos, existencias con costeo PEPS e IVA en cada operación.</p>
 
-        <div class="d-flex justify-content-center gap-3 flex-wrap">
-            <a href="/catalogo"
-               class="btn-outline-primary"
-               style="padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:600">
-                Ver catálogo
-            </a>
-            <a href="/login"
-               class="btn-primary"
-               style="padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:600;color:#fff">
-                Iniciar sesión
-            </a>
-        </div>
+                <div class="portada-acciones entra e3">
+                    <AuthorizeView Context="usuario">
+                        <Authorized>
+                            <a href="/productos" class="boton-grande">Ver productos</a>
+                        </Authorized>
+                        <NotAuthorized>
+                            <a href="/login" class="boton-grande">Iniciar sesión</a>
+                        </NotAuthorized>
+                    </AuthorizeView>
+                    <a href="/catalogo" class="boton-claro">Ver catálogo</a>
+                </div>
+            </div>
 
+            <div class="resumen entra e3" aria-hidden="true">
+                <div class="resumen-fila"><span>Ventas</span><div class="meter"><div class="r1"></div></div></div>
+                <div class="resumen-fila"><span>Compras</span><div class="meter"><div class="r2"></div></div></div>
+                <div class="resumen-fila"><span>Inventario</span><div class="meter"><div class="r3"></div></div></div>
+                <div class="barras"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
+            </div>
+        </section>
     </div>
-</div>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? EstadoAutenticacion { get; set; }
+
+    // Mientras se revisa el rol no se pinta nada, para que el administrador no vea un destello de la portada.
+    private bool revisando = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (EstadoAutenticacion is not null)
+        {
+            var estado = await EstadoAutenticacion;
+
+            if (estado.User.IsInRole("Administrador"))
+            {
+                Navigation.NavigateTo("/dashboard", replace: true);
+                return;
+            }
+        }
+
+        revisando = false;
+    }
+}

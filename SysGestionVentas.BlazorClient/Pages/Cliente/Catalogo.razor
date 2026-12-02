@@ -10,69 +10,79 @@
 
 <PageTitle>Catálogo</PageTitle>
 
-<h3 class="mb-3">Catálogo de productos</h3>
+<div class="container">
 
-@if (cargando)
-{
-    <div class="text-center my-5">
-        <div class="spinner-border" role="status"></div>
-        <p class="text-muted small mt-2">Cargando productos...</p>
-    </div>
-}
-else if (!string.IsNullOrEmpty(mensajeError))
-{
-    <div class="alert alert-danger">@mensajeError</div>
-}
-else
-{
-    <div class="row g-2 mb-4">
-        <div class="col-md-6">
-            <input class="form-control"
+    <section class="tienda-head">
+        <h1>Catálogo de productos</h1>
+        <p>Explora los productos disponibles y consulta sus detalles.</p>
+        @if (!cargando && string.IsNullOrEmpty(mensajeError))
+        {
+            <input class="form-control" aria-label="Buscar producto"
                    placeholder="Buscar producto..."
                    @bind="busqueda"
                    @bind:event="oninput" />
-        </div>
-        <div class="col-md-4">
-            <select class="form-select" @bind="categoriaId">
-                <option value="0">Todas las categorías</option>
-                @foreach (var c in categorias)
-                {
-                    <option value="@c.IdCategoria">@c.Nombre</option>
-                }
-            </select>
-        </div>
-    </div>
+        }
+    </section>
 
-    @if (!ProductosFiltrados.Any())
+    @if (cargando)
     {
-        <p class="text-muted">No se encontraron productos.</p>
+        <div class="text-center my-5">
+            <div class="spinner-border" role="status"></div>
+            <p class="text-muted small mt-2">Cargando productos...</p>
+        </div>
+    }
+    else if (!string.IsNullOrEmpty(mensajeError))
+    {
+        <div class="alert alert-danger">@mensajeError</div>
     }
     else
     {
-        <div class="row row-cols-1 row-cols-md-3 g-3">
-            @foreach (var p in ProductosFiltrados)
+        <div class="chips" role="group" aria-label="Categorías">
+            <button type="button" class="chip @(categoriaId == 0 ? "activo" : "")"
+                    @onclick="() => categoriaId = 0">
+                Todas las categorías
+            </button>
+            @foreach (var c in categorias)
             {
-                <div class="col">
-                    <div class="card h-100 shadow-sm">
-                        <div class="card-body">
-                            <span class="badge bg-secondary mb-2">
-                                @NombreDeCategoria(p.IdCategoria)
-                            </span>
-
-                            <h5 class="card-title">@p.Nombre</h5>
-                            <p class="card-text text-muted">@p.Descripcion</p>
-
-                            <a class="btn btn-sm btn-outline-primary"
-                               href="@($"/catalogo/producto/{p.IdProducto}")">
-                                Ver detalle
-                            </a>
-                        </div>
-                    </div>
-                </div>
+                <button type="button" class="chip @(categoriaId == c.IdCategoria ? "activo" : "")"
+                        @onclick="() => categoriaId = c.IdCategoria">
+                    @c.Nombre
+                </button>
             }
         </div>
+
+        @if (!ProductosFiltrados.Any())
+        {
+            <div class="vacio">No se encontraron productos.</div>
+        }
+        else
+        {
+            <div class="producto-grid">
+                @foreach (var p in ProductosFiltrados)
+                {
+                    <article class="producto">
+                        <div class="producto-img">
+                            @if (!string.IsNullOrWhiteSpace(p.ImagenUrl))
+                            {
+                                <img src="@p.ImagenUrl" alt="@p.Nombre" loading="lazy" />
+                            }
+                            else
+                            {
+                                <Glifo Nombre="caja" />
+                            }
+                        </div>
+                        <div class="producto-info">
+                            <span class="badge bg-primary">@NombreDeCategoria(p.IdCategoria)</span>
+                            <h5>@p.Nombre</h5>
+                            <p>@p.Descripcion</p>
+                            <a class="btn btn-primary w-100" href="@($"/catalogo/producto/{p.IdProducto}")">Ver detalle</a>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
     }
-}
+</div>
 
 @code {
     private List<ProductoSalida> productos = new();

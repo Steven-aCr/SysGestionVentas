@@ -9,102 +9,107 @@
 
 <nav class="sidebar @(collapsed ? "" : "open")"
      id="sidebar"
-     aria-label="Navegación principal">
+     aria-label="Navegación principal"
+     @onclick="CloseSidebar">
 
-    @* ---- Marca ---- *@
     <a href="/" class="sidebar-brand">
         <span class="sidebar-brand-icon" aria-hidden="true">🛍</span>
         SysGestionVentas
     </a>
 
-    @* ---- Sección PRINCIPAL (siempre visible) ---- *@
     <div class="nav-section-title">Principal</div>
 
-    <NavLink href="/" Match="NavLinkMatch.All">
-        Inicio
-    </NavLink>
+    <AuthorizeView Roles="Administrador">
+        <Authorized>
+            <NavLink href="/dashboard">
+                @Icono("M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z") Dashboard
+            </NavLink>
+        </Authorized>
+        <NotAuthorized>
+            <NavLink href="/" Match="NavLinkMatch.All">
+                @Icono("M3 11l9-8 9 8M5 10v10h14V10") Inicio
+            </NavLink>
+        </NotAuthorized>
+    </AuthorizeView>
 
     <NavLink href="/catalogo">
-        Catálogo público
+        @Icono("M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z") Catálogo público
     </NavLink>
 
-    @* ---- Sección CONSULTAS (Cliente y Administrador) ---- *@
     <AuthorizeView Roles="Cliente,Administrador">
         <Authorized>
             <div class="nav-section-title">Consultas</div>
 
             <NavLink href="/productos">
-                Productos
+                @Icono("M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10") Productos
             </NavLink>
 
             <NavLink href="/categorias">
-                Categorías
+                @Icono("M3 12V4h8l10 10-8 8zM7.5 8h.01") Categorías
             </NavLink>
         </Authorized>
     </AuthorizeView>
 
-    @* ---- Sección ADMINISTRACIÓN (solo Administrador) ---- *@
     <AuthorizeView Roles="Administrador">
         <Authorized>
             <div class="nav-section-title">Administración</div>
 
             <NavLink href="/inventario">
-                Inventario
+                @Icono("M4 5h16v4H4zM5 9v11h14V9M9 13h6") Inventario
             </NavLink>
 
             <NavLink href="/movimientoinventario">
-                Movimientos
+                @Icono("M4 8h14l-4-4M20 16H6l4 4") Movimientos
             </NavLink>
 
             <NavLink href="/compras">
-                Compras
+                @Icono("M3 4h2l3 12h10l3-8H7M9 20h.01M17 20h.01") Compras
             </NavLink>
 
             <NavLink href="/ventas">
-                Ventas
+                @Icono("M3 20h18M6 16v-5M12 16V5M18 16V9") Ventas
             </NavLink>
 
             <NavLink href="/descuentos">
-                Descuentos
+                @Icono("M19 5L5 19M7 6h.01M17 18h.01") Descuentos
             </NavLink>
 
             <div class="nav-section-title">Personas</div>
 
             <NavLink href="/admin/clientes">
-                Clientes
+                @Icono("M12 11a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0") Clientes
             </NavLink>
 
             <NavLink href="/admin/proveedores">
-                Proveedores
+                @Icono("M2 6h11v10H2zM13 10h4l4 4v2h-8M6 19h.01M17 19h.01") Proveedores
             </NavLink>
 
             <NavLink href="/admin/empleados">
-                Empleados
+                @Icono("M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M17 5a3.500 3.500 0 010 6M18 15a6 6 0 014 6") Empleados
             </NavLink>
 
             <NavLink href="/admin/departamentos">
-                Departamentos
+                @Icono("M4 21V4h10v17M14 10h6v11M2 21h20M8 8h2M8 12h2M8 16h2") Departamentos
             </NavLink>
 
             <div class="nav-section-title">Seguridad</div>
 
             <NavLink href="/admin/usuario">
-                Usuarios
+                @Icono("M3 5h18v14H3zM9 12a2 2 0 100-4 2 2 0 000 4zM6 16a3 3 0 016 0M15 10h3M15 14h3") Usuarios
             </NavLink>
 
             <NavLink href="/admin/roles-permisos">
-                Roles y permisos
+                @Icono("M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4") Roles y permisos
             </NavLink>
 
             <NavLink href="/admin/permisos">
-                Permisos
+                @Icono("M6 11h12v10H6zM9 11V7a3 3 0 016 0v4") Permisos
             </NavLink>
         </Authorized>
     </AuthorizeView>
 
     <div class="sidebar-spacer"></div>
 
-    @* ---- Sesión ---- *@
     <AuthorizeView>
         <Authorized Context="authCtx">
             <div class="sidebar-session">
@@ -113,28 +118,16 @@
                 </div>
                 <div class="sidebar-session-info">
                     <strong>@authCtx.User.Identity?.Name</strong>
-                    <span>
-                        @if (authCtx.User.IsInRole("Administrador"))
-                        {
-                            <span>Administrador</span>
-                        }
-                        else
-                        {
-                            <span>Cliente</span>
-                        }
-                    </span>
+                    <span>@(authCtx.User.IsInRole("Administrador") ? "Administrador" : "Cliente")</span>
                 </div>
-                <a href="/logout" title="Cerrar sesión" aria-label="Cerrar sesión"
-                   style="color:var(--mut);font-size:18px;line-height:1;text-decoration:none">
-                    ⏻
-                </a>
+                <a href="/logout" class="sidebar-logout" title="Cerrar sesión" aria-label="Cerrar sesión">⏻</a>
             </div>
         </Authorized>
 
         <NotAuthorized>
             <div class="nav-section-title">Cuenta</div>
             <NavLink href="/login">
-                Iniciar sesión
+                @Icono("M14 4h6v16h-6M3 12h12M11 8l4 4-4 4") Iniciar sesión
             </NavLink>
         </NotAuthorized>
     </AuthorizeView>
@@ -143,11 +136,7 @@
 @* Overlay para cerrar el sidebar en móvil *@
 @if (!collapsed)
 {
-    <div class="sidebar-overlay"
-         style="display:none"
-         @onclick="CloseSidebar"
-         aria-hidden="true">
-    </div>
+    <div class="sidebar-overlay" @onclick="CloseSidebar" aria-hidden="true"></div>
 }
 
 @code {
@@ -159,6 +148,11 @@
     public void Toggle() { collapsed = !collapsed; StateHasChanged(); }
 
     private void CloseSidebar() { collapsed = true; }
+
+    private static MarkupString Icono(string trazo) => new(
+        "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" " +
+        "stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">" +
+        $"<path d=\"{trazo}\"/></svg>");
 
     private static string Iniciales(string? nombre)
     {

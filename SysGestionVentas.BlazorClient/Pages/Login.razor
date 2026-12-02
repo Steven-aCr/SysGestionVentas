@@ -6,6 +6,7 @@
    ============================================================ *@
 
 @page "/login"
+@layout PortadaLayout
 @using SysGestionVentas.ApiClient.DTOs.Auth
 @using SysGestionVentas.ApiClient.Services.Interfaces
 
@@ -15,49 +16,59 @@
 
 <PageTitle>Iniciar sesión · SysGestionVentas</PageTitle>
 
-<div class="login-mesh">
-    <div class="login-wrapper">
+<div class="acceso">
+    <div class="acceso-tarjeta">
 
-        <div class="login-logo" aria-hidden="true">🛍</div>
+        <aside class="acceso-bienvenida">
+            <i class="bola uno" aria-hidden="true"></i>
+            <i class="bola dos" aria-hidden="true"></i>
+            <div>
+                <h2>Bienvenido</h2>
+                <h3>SysGestionVentas</h3>
+                <p>Gestiona tus ventas, compras e inventario desde un solo lugar.</p>
+            </div>
+        </aside>
 
-        <h1>Bienvenido de nuevo</h1>
-        <p>Gestiona tu tienda o consulta el catálogo.</p>
+        <section class="acceso-form">
+            <i class="bola tres" aria-hidden="true"></i>
+            <h1>Iniciar sesión</h1>
+            <p class="text-muted">Gestiona tu tienda o consulta el catálogo.</p>
 
-        <div class="login-card">
             <EditForm Model="@loginModel" OnValidSubmit="HandleLogin">
                 <DataAnnotationsValidator />
 
-                <div class="mb-3">
-                    <label class="form-label" for="login-id">
-                        Correo electrónico o nombre de usuario
-                    </label>
+                <label class="solo-lector" for="login-id">Correo electrónico o nombre de usuario</label>
+                <div class="campo">
+                    <Glifo Nombre="persona" />
                     <input id="login-id"
                            type="text"
-                           class="form-control"
-                           placeholder="correo@ejemplo.com"
+                           placeholder="Correo o nombre de usuario"
                            autocomplete="username"
                            @bind="loginModel.Identificador"
                            required />
                 </div>
 
-                <div class="mb-3">
-                    <label class="form-label" for="login-pw">
-                        Contraseña
-                    </label>
-                    <input id="login-pw"
-                           type="password"
-                           class="form-control"
-                           placeholder="••••••••"
-                           autocomplete="current-password"
-                           @bind="loginModel.Password"
-                           required />
+                <label class="solo-lector" for="login-pw">Contraseña</label>
+                <div class="campo">
+                    <Glifo Nombre="candado" />
+                    @if (verClave)
+                    {
+                        <input id="login-pw" type="text" placeholder="Contraseña"
+                               autocomplete="current-password"
+                               @bind="loginModel.Password" required />
+                    }
+                    else
+                    {
+                        <input id="login-pw" type="password" placeholder="Contraseña"
+                               autocomplete="current-password"
+                               @bind="loginModel.Password" required />
+                    }
+                    <button type="button" class="ver-clave" @onclick="() => verClave = !verClave">
+                        @(verClave ? "Ocultar" : "Mostrar")
+                    </button>
                 </div>
 
-                <button type="submit"
-                        class="btn-primary w-100"
-                        style="padding:12px;border-radius:8px;margin-top:4px"
-                        disabled="@cargando">
-
+                <button type="submit" class="acceso-boton" disabled="@cargando">
                     @if (cargando)
                     {
                         <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
@@ -68,7 +79,6 @@
                         <span>Ingresar</span>
                     }
                 </button>
-
             </EditForm>
 
             @if (cargando)
@@ -85,8 +95,11 @@
                     @mensajeError
                 </div>
             }
-        </div>
 
+            <div class="separador"><span>o</span></div>
+            <a href="/catalogo" class="acceso-boton secundario">Ver catálogo sin cuenta</a>
+            <p class="acceso-volver"><a href="/">← Volver al inicio</a></p>
+        </section>
     </div>
 </div>
 
@@ -97,6 +110,7 @@
     private LoginRequest loginModel = new();
     private string mensajeError = string.Empty;
     private bool cargando;
+    private bool verClave; // solo presentación
 
     private async Task HandleLogin()
     {

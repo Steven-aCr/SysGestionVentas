@@ -1,5 +1,4 @@
-﻿
-@page "/productos/{Id:int}"
+﻿@page "/productos/{Id:int}"
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
 @using SysGestionVentas.ApiClient.DTOs.Producto
@@ -16,9 +15,9 @@
 
 <PageTitle>Detalle de producto</PageTitle>
 
-<div class="container mt-4">
+<div class="container">
     <a href="/productos" class="btn btn-outline-secondary mb-3">
-        ← Volver a productos
+        <Glifo Nombre="volver" /> Volver a productos
     </a>
 
     @if (cargando)
@@ -38,7 +37,7 @@
     {
         <div class="row g-4">
             <div class="col-lg-8">
-                <div class="card shadow-sm">
+                <div class="card ficha shadow-sm">
                     <div class="card-body">
 
                         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">

@@ -1,0 +1,19 @@
+﻿@* Encabezado de vista: icono, título, subtítulo y acciones. *@
+<div class="page-head">
+    <span class="page-icon"><Glifo Nombre="@Simbolo" /></span>
+    <div class="page-title">
+        <h2>@Titulo</h2>
+        @if (!string.IsNullOrWhiteSpace(Subtitulo))
+        {
+            <p>@Subtitulo</p>
+        }
+    </div>
+    <div class="page-actions">@ChildContent</div>
+</div>
+
+@code {
+    [Parameter] public string Titulo { get; set; } = "";
+    [Parameter] public string? Subtitulo { get; set; }
+    [Parameter] public string Simbolo { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

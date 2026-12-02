@@ -1,0 +1,410 @@
+﻿@* ============================================================
+   DashboardAdmin.razor
+   Resumen del negocio para el rol Administrador.
+   Solo lectura: usa los servicios que ya existen.
+   ============================================================ *@
+
+@using SysGestionVentas.ApiClient.DTOs.Administracion
+@using SysGestionVentas.ApiClient.DTOs.Producto
+@using SysGestionVentas.ApiClient.DTOs.Inventario
+
+@inject IAdministracionApiService Api
+@inject IProductoApiService ProductosApi
+@inject IInventarioApiService InventarioApi
+
+<section class="hero">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+            <h1>¡Bienvenido, @Nombre!</h1>
+            <p>Resumen de tu negocio · @DateTime.Now.ToString("dd/MM/yyyy")</p>
+        </div>
+        <button class="hero-btn solid" @onclick="Cargar" disabled="@cargando">
+            <Glifo Nombre="actualizar" /> @(cargando ? "Actualizando…" : "Actualizar")
+        </button>
+    </div>
+
+    <div class="hero-stats">
+        <div class="hero-stat">
+            <span><i><Glifo Nombre="venta" /></i> Ventas de hoy</span>
+            <strong>@(HayVentas ? VentasHoy.Count().ToString() : "—")</strong>
+        </div>
+        <div class="hero-stat">
+            <span><i><Glifo Nombre="descuento" /></i> Total vendido hoy</span>
+            <strong>@(HayVentas ? Dinero(VentasHoy.Sum(d => d.MontoTotal)) : "—")</strong>
+        </div>
+        <div class="hero-stat">
+            <span><i><Glifo Nombre="compra" /></i> Compras del mes</span>
+            <strong>@(HayVentas ? Dinero(DelMes(Compras, MesActual).Sum(d => d.MontoTotal)) : "—")</strong>
+        </div>
+        <div class="hero-stat">
+            <span><i><Glifo Nombre="persona" /></i> Clientes</span>
+            <strong>@(totalClientes?.ToString() ?? "—")</strong>
+        </div>
+    </div>
+</section>
+
+@if (fallos.Count > 0)
+{
+    <div class="alert alert-warning" role="alert">
+        No se pudo cargar: @string.Join(", ", fallos). Pulsa «Actualizar» para reintentar.
+    </div>
+}
+
+@if (cargando)
+{
+    <LoadingSpinner Message="Cargando el resumen… La primera respuesta puede tardar hasta un minuto." />
+}
+else
+{
+    <div class="stat-grid">
+        @foreach (var kpi in Indicadores())
+        {
+            <a class="stat-card @kpi.Color" href="@kpi.Enlace">
+                <div class="stat-top">
+                    <i><Glifo Nombre="@kpi.Icono" /></i>
+                    @if (kpi.Cambio is not null)
+                    {
+                        <span class="badge @(kpi.Cambio >= 0 ? "bg-success" : "bg-danger")">@Variacion(kpi.Cambio.Value)</span>
+                    }
+                </div>
+                <strong>@kpi.Valor</strong>
+                <span class="stat-label">@kpi.Titulo</span>
+                <div class="stat-progress">
+                    <span>@kpi.Medida</span>
+                    <b>@(kpi.Avance is null ? "—" : $"{kpi.Avance}%")</b>
+                </div>
+                <div class="meter"><div style="width:@(Math.Min(kpi.Avance ?? 0, 100))%"></div></div>
+                <small>@kpi.Pie</small>
+            </a>
+        }
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card h-100">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span>Análisis de ventas</span>
+                    <div class="btn-group" role="group" aria-label="Periodo">
+                        <button class="btn btn-sm @(periodo == 3 ? "btn-primary" : "btn-secondary")" @onclick="() => periodo = 3">3 meses</button>
+                        <button class="btn btn-sm @(periodo == 6 ? "btn-primary" : "btn-secondary")" @onclick="() => periodo = 6">6 meses</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    @if (!HayVentas)
+                    {
+                        <p class="text-muted mb-0">Datos no disponibles.</p>
+                    }
+                    else
+                    {
+                        var meses = ResumenMensual(periodo);
+                        var maximo = meses.Max(m => m.Total);
+                        var total = meses.Sum(m => m.Total);
+
+                        @foreach (var mes in meses)
+                        {
+                            <div class="mes">
+                                <div class="mes-datos">
+                                    <span><strong>@mes.Nombre</strong> <small class="text-muted">• @mes.Cantidad ventas</small></span>
+                                    <strong>@Dinero(mes.Total)</strong>
+                                </div>
+                                <div class="mes-pista" title="@($"{mes.Nombre}: {Dinero(mes.Total)}")">
+                                    <div class="mes-barra" style="@Ancho(mes.Total, maximo)"></div>
+                                </div>
+                            </div>
+                        }
+
+                        <div class="resumen">
+                            <div class="azul"><strong>@Dinero(total)</strong><span>Total del periodo</span></div>
+                            <div class="verde"><strong>@(Cambio(meses[^1].Total, meses[^2].Total) is int c ? Variacion(c) : "—")</strong><span>Este mes vs anterior</span></div>
+                            <div class="morado"><strong>@Dinero(total / periodo)</strong><span>Promedio mensual</span></div>
+                            <div class="cielo"><strong>@meses.Sum(m => m.Cantidad)</strong><span>Ventas</span></div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-header">Actividad reciente</div>
+                <div class="card-body">
+                    @if (!HayVentas)
+                    {
+                        <p class="text-muted mb-0">Datos no disponibles.</p>
+                    }
+                    else if (!Recientes.Any())
+                    {
+                        <p class="text-muted mb-0">Todavía no hay documentos.</p>
+                    }
+                    else
+                    {
+                        @foreach (var doc in Recientes)
+                        {
+                            <div class="actividad">
+                                <i class="@(EsVenta(doc) ? "azul" : "morado")"><Glifo Nombre='@(EsVenta(doc) ? "venta" : "compra")' /></i>
+                                <div>
+                                    <span><strong>@(EsVenta(doc) ? "Venta" : "Compra")</strong> @doc.NumeroDocumento</span>
+                                    <strong class="text-success">@Dinero(doc.MontoTotal)</strong>
+                                    @if (doc.IdEstado != 1)
+                                    {
+                                        <span class="badge bg-danger">Anulado</span>
+                                    }
+                                    <small class="text-muted">@doc.FechaEmision.ToString("dd/MM/yyyy HH:mm")</small>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header">Acciones rápidas</div>
+                <div class="card-body">
+                    <div class="rapidas">
+                        <a class="tile blue" href="/ventas"><Glifo Nombre="venta" /><strong>Ventas</strong><span>Registrar y anular</span></a>
+                        <a class="tile green" href="/compras"><Glifo Nombre="compra" /><strong>Compras</strong><span>Documentos de proveedores</span></a>
+                        <a class="tile orange" href="/inventario"><Glifo Nombre="inventario" /><strong>Inventario</strong><span>Existencias y precios</span></a>
+                        <a class="tile violet" href="/descuentos"><Glifo Nombre="descuento" /><strong>Descuentos</strong><span>Crear y asignar</span></a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between">
+                    <span>Productos más vendidos este mes</span>
+                    <a href="/productos">Ver todos</a>
+                </div>
+                <div class="card-body">
+                    @if (!HayVentas || productos is null)
+                    {
+                        <p class="text-muted mb-0">Datos no disponibles.</p>
+                    }
+                    else if (!MasVendidos().Any())
+                    {
+                        <p class="text-muted mb-0">No hay detalle de ventas este mes.</p>
+                    }
+                    else
+                    {
+                        @foreach (var (item, puesto) in MasVendidos().Take(3).Select((x, i) => (x, i + 1)))
+                        {
+                            <div class="top">
+                                <i class="puesto-@puesto">@puesto</i>
+                                <strong>@NombreProducto(item.IdProducto)</strong>
+                                <span class="badge bg-primary">@item.Unidades unidades</span>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Pendientes que requieren tu atención</div>
+        <div class="card-body">
+            <div class="pendientes">
+                <div class="pendiente rojo">
+                    <div class="stat-top"><i><Glifo Nombre="anular" /></i><b>@(inventarios is null ? "—" : StockBajo.Count(i => i.StockActual <= 0).ToString())</b></div>
+                    <strong>Productos agotados</strong>
+                    <span>@Nombres(StockBajo.Where(i => i.StockActual <= 0))</span>
+                    <a class="btn btn-danger" href="/compras">Registrar compra</a>
+                </div>
+                <div class="pendiente ambar">
+                    <div class="stat-top"><i><Glifo Nombre="caja" /></i><b>@(inventarios is null ? "—" : StockBajo.Count(i => i.StockActual > 0).ToString())</b></div>
+                    <strong>Stock bajo</strong>
+                    <span>@Nombres(StockBajo.Where(i => i.StockActual > 0))</span>
+                    <a class="btn btn-primary" href="/inventario">Revisar inventario</a>
+                </div>
+                <div class="pendiente azul">
+                    <div class="stat-top"><i><Glifo Nombre="descuento" /></i><b>@(descuentos is null ? "—" : PorVencer.Count().ToString())</b></div>
+                    <strong>Descuentos por vencer</strong>
+                    <span>Activos que terminan en los próximos 7 días.</span>
+                    <a class="btn btn-primary" href="/descuentos">Ver descuentos</a>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string? Nombre { get; set; }
+
+    private static readonly string[] NombresMes =
+        ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+
+    private List<TipoDocumentoDto>? tipos;
+    private List<DocumentoDto>? documentos;
+    private List<ProductoSalida>? productos;
+    private List<InventarioSalida>? inventarios;
+    private long? totalClientes;
+    private List<DescuentoDto>? descuentos;
+    private int periodo = 6;
+
+    private readonly List<string> fallos = [];
+    private bool cargando = true;
+
+    protected override Task OnInitializedAsync() => Cargar();
+
+    private async Task Cargar()
+    {
+        cargando = true;
+        fallos.Clear();
+
+        // Cada fuente se carga por separado: si una falla, las demás se muestran.
+        await Task.WhenAll(
+            Intentar("tipos de documento", async () => tipos = await Api.TiposDocumento()),
+            Intentar("documentos", async () => documentos = await TodosLosDocumentos()),
+            Intentar("productos", async () => productos = await ProductosApi.ObtenerTodosAsync()),
+            Intentar("inventario", async () => inventarios = await InventarioApi.ObtenerTodosAsync()),
+            Intentar("descuentos", async () => descuentos = await Api.Descuentos()),
+            Intentar("clientes", async () => totalClientes = (await Api.Clientes(0, 1)).TotalElements));
+
+        cargando = false;
+    }
+
+    private async Task Intentar(string nombre, Func<Task> carga)
+    {
+        try { await carga(); }
+        catch (Exception) { fallos.Add(nombre); }
+    }
+
+    private async Task<List<DocumentoDto>> TodosLosDocumentos()
+    {
+        var todos = new List<DocumentoDto>();
+
+        for (var pagina = 0; ; pagina++)
+        {
+            var respuesta = await Api.Documentos(pagina, 100);
+            todos.AddRange(respuesta.Content);
+
+            if (respuesta.Last || respuesta.Content.Count == 0) return todos;
+        }
+    }
+
+    // Igual que en las páginas Ventas y Compras: movimiento 2 = venta, 1 = compra.
+    private bool EsDeMovimiento(DocumentoDto doc, int movimiento) =>
+        tipos?.Any(t => t.IdTipoDocumento == doc.IdTipoDocumento
+                        && t.IdTipoMovimientoPredeterminado == movimiento) == true;
+
+    private bool EsVenta(DocumentoDto doc) => EsDeMovimiento(doc, 2);
+
+    private bool HayVentas => tipos is not null && documentos is not null;
+
+    // IdEstado 1 = documento activo (los anulados no suman).
+    private IEnumerable<DocumentoDto> Ventas =>
+        (documentos ?? []).Where(d => d.IdEstado == 1 && EsVenta(d));
+
+    private IEnumerable<DocumentoDto> Compras =>
+        (documentos ?? []).Where(d => d.IdEstado == 1 && EsDeMovimiento(d, 1));
+
+    private IEnumerable<DocumentoDto> VentasHoy =>
+        Ventas.Where(d => d.FechaEmision.Date == DateTime.Today);
+
+    private IEnumerable<DocumentoDto> Recientes =>
+        (documentos ?? [])
+            .Where(d => EsVenta(d) || EsDeMovimiento(d, 1))
+            .OrderByDescending(d => d.FechaEmision)
+            .Take(5);
+
+    private static DateTime MesActual => new(DateTime.Today.Year, DateTime.Today.Month, 1);
+
+    private static IEnumerable<DocumentoDto> DelMes(IEnumerable<DocumentoDto> lista, DateTime mes) =>
+        lista.Where(d => d.FechaEmision.Year == mes.Year && d.FechaEmision.Month == mes.Month);
+
+    private List<(string Nombre, decimal Total, int Cantidad)> ResumenMensual(int cuantos) =>
+        Enumerable.Range(0, cuantos)
+            .Select(i => MesActual.AddMonths(i - cuantos + 1))
+            .Select(mes =>
+            {
+                var delMes = DelMes(Ventas, mes).ToList();
+                return ($"{NombresMes[mes.Month - 1]} {mes.Year}", delMes.Sum(d => d.MontoTotal), delMes.Count);
+            })
+            .ToList();
+
+    private List<(int IdProducto, int Unidades)> MasVendidos() =>
+        DelMes(Ventas, MesActual)
+            .SelectMany(d => d.Detalles)
+            .GroupBy(x => x.IdProducto)
+            .Select(g => (g.Key, g.Sum(x => x.Cantidad)))
+            .OrderByDescending(x => x.Item2)
+            .Take(5)
+            .ToList();
+
+    // IdEstado 7 = inventario disponible.
+    private IEnumerable<InventarioSalida> StockBajo =>
+        (inventarios ?? [])
+            .Where(i => i.IdEstado == 7 && i.StockActual <= i.StockMinimo)
+            .OrderBy(i => i.StockActual);
+
+    private record Indicador(string Titulo, string Valor, string Medida, int? Avance, int? Cambio,
+        string Pie, string Icono, string Color, string Enlace);
+
+    private static int? Porcentaje(decimal parte, decimal total) =>
+        total <= 0 ? null : (int)Math.Round(parte / total * 100);
+
+    private static int? Cambio(decimal actual, decimal anterior) =>
+        anterior <= 0 ? null : (int)Math.Round((actual - anterior) / anterior * 100);
+
+    private static string Variacion(int cambio) => cambio > 0 ? $"+{cambio}%" : $"{cambio}%";
+
+    private IEnumerable<Indicador> Indicadores()
+    {
+        var mes = DelMes(Ventas, MesActual).ToList();
+        var antes = DelMes(Ventas, MesActual.AddMonths(-1)).ToList();
+        var total = mes.Sum(d => d.MontoTotal);
+        var totalAntes = antes.Sum(d => d.MontoTotal);
+
+        yield return new("Total vendido este mes", HayVentas ? Dinero(total) : "—", "Frente al mes anterior",
+            HayVentas ? Porcentaje(total, totalAntes) : null, HayVentas ? Cambio(total, totalAntes) : null,
+            $"Mes anterior: {(HayVentas ? Dinero(totalAntes) : "—")}", "venta", "azul", "/ventas");
+
+        yield return new("Ventas este mes", HayVentas ? mes.Count.ToString() : "—", "Frente al mes anterior",
+            HayVentas ? Porcentaje(mes.Count, antes.Count) : null, HayVentas ? Cambio(mes.Count, antes.Count) : null,
+            $"Mes anterior: {(HayVentas ? antes.Count.ToString() : "—")}", "compra", "cielo", "/ventas");
+
+        var conInventario = inventarios is null || productos is null
+            ? (int?)null
+            : productos.Count(p => inventarios.Any(i => i.IdProducto == p.IdProducto));
+
+        yield return new("Productos", productos?.Count.ToString() ?? "—", "Con inventario",
+            conInventario is null ? null : Porcentaje(conInventario.Value, productos!.Count), null,
+            $"Con inventario: {conInventario?.ToString() ?? "—"}", "caja", "verde", "/productos");
+
+        var activos = inventarios?.Count(i => i.IdEstado == 7);
+        var sanos = activos - StockBajo.Count();
+
+        yield return new("Inventarios sin alerta", sanos?.ToString() ?? "—", "Sobre el mínimo",
+            sanos is null ? null : Porcentaje(sanos.Value, activos!.Value), null,
+            $"Disponibles: {activos?.ToString() ?? "—"}", "inventario", "morado", "/inventario");
+    }
+
+    // IdEstado 1 = descuento activo.
+    private IEnumerable<DescuentoDto> PorVencer =>
+        (descuentos ?? []).Where(d => d.IdEstado == 1
+            && d.FechaFin >= DateTime.Now && d.FechaFin <= DateTime.Now.AddDays(7));
+
+    private string Nombres(IEnumerable<InventarioSalida> lista)
+    {
+        if (inventarios is null) return "Datos no disponibles.";
+        var nombres = lista.Take(3).Select(i => NombreProducto(i.IdProducto)).ToList();
+        return nombres.Count == 0 ? "Nada pendiente." : string.Join(", ", nombres);
+    }
+
+    private string NombreProducto(int id) =>
+        productos?.FirstOrDefault(p => p.IdProducto == id)?.Nombre ?? $"Producto #{id}";
+
+    private static string Dinero(decimal valor) =>
+        "$" + valor.ToString("N2", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string Ancho(decimal valor, decimal maximo)
+    {
+        var porcentaje = maximo <= 0 ? 0 : valor / maximo * 100;
+        return FormattableString.Invariant($"width:{porcentaje:0.##}%");
+    }
+}
